@@ -298,7 +298,7 @@
   function play(file) {
     var a = $("ezan");
     a.muted = false; a.volume = cfg.vol;
-    a.src = "ezan/" + file + ".mp3";
+    a.src = "ezan/" + file + ".mp3?v=2";
     a.currentTime = 0;
     var p = a.play();
     if (p && p["catch"]) p["catch"](function (e) { if (e && e.name === "NotAllowedError") { unlocked = false; hint(); } });
