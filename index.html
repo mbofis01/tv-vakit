@@ -66,9 +66,39 @@
   .p.next .n { color: #fff3c4; }
   .p.next .t { color: #ffe99a; }
   #wait { text-align: center; font-size: calc(1.8 * var(--u)); color: #c4d0e2; }
+
+  #gear { position: fixed; right: calc(1.2 * var(--u)); bottom: calc(1.2 * var(--u)); width: calc(3.2 * var(--u)); height: calc(3.2 * var(--u)); min-width: 32px; min-height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(10,16,30,0.66); color: #fff; font-size: calc(1.8 * var(--u)); line-height: 1; cursor: pointer; opacity: 0.55; z-index: 5; }
+  #gear:hover, #gear:focus { opacity: 1; }
+  #ezanhint { position: fixed; left: 50%; top: calc(1.2 * var(--u)); transform: translateX(-50%); padding: calc(0.5 * var(--u)) calc(1.4 * var(--u)); border-radius: calc(1.2 * var(--u)); font-size: max(13px, calc(1.4 * var(--u))); font-weight: 600; background: rgba(200,60,60,0.9); display: none; z-index: 5; cursor: pointer; }
+  #panel { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(5,7,12,0.6); }
+  #panel.open { display: flex; }
+  #card { width: min(92vw, 460px); max-height: 92vh; overflow: auto; padding: 20px 22px; border-radius: 18px; background: rgba(14,22,40,0.96); border: 1px solid rgba(255,255,255,0.18); font-size: 15px; }
+  #card h2 { font-size: 19px; margin-bottom: 12px; }
+  #card .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,0.08); }
+  #card .row:first-of-type { border-top: 0; }
+  #card select, #card input[type=number] { background: #1b2740; color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 4px 6px; font-size: 14px; }
+  #card input[type=number] { width: 64px; }
+  #card input[type=range] { width: 150px; }
+  #card input[type=checkbox] { width: 18px; height: 18px; }
+  #card button { background: #2a3b5e; color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 4px 10px; font-size: 14px; cursor: pointer; }
+  #card .pn { flex: 1; font-weight: 600; }
+  #card .note { font-size: 12.5px; color: #aebbd0; margin-top: 10px; line-height: 1.4; }
+  #card #close { display: block; margin: 14px 0 0 auto; padding: 6px 18px; }
 </style>
 </head>
 <body>
+  <button id="gear" type="button" title="Ezan ayarları" aria-label="Ezan ayarları">⚙</button>
+  <div id="ezanhint">🔇 Ezan sesi için sayfaya bir kez dokunun</div>
+  <audio id="ezan" preload="none"></audio>
+  <div id="panel"><div id="card">
+    <h2>Ezan ayarları</h2>
+    <div class="row"><label for="s-on" class="pn">Ezan okunsun</label><input id="s-on" type="checkbox"></div>
+    <div class="row"><label for="s-vol" class="pn">Ses</label><input id="s-vol" type="range" min="0.1" max="1" step="0.05"></div>
+    <div class="row"><label for="s-off" class="pn">Sabah ezanı, güneşten önce (dk)</label><input id="s-off" type="number" min="0" max="120"></div>
+    <div id="s-list"></div>
+    <p class="note">Ayarlar yalnızca bu tarayıcıda saklanır. Tarayıcılar ses çalmak için sayfaya bir kez dokunmanızı ister; ezan, sayfa açıkken vaktinde okunur.</p>
+    <button id="close" type="button">Tamam</button>
+  </div></div>
   <div id="bgA" class="bgl"></div>
   <div id="bgB" class="bgl"></div>
   <div id="stage">
@@ -254,6 +284,79 @@
   setInterval(renderPrayer, 20000);
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(shift, 60000);
+
+  // ---- Ezan ----
+  var EZ = [["Fajr","İmsak (Sabah)","sabah"],["Dhuhr","Öğle","ogle"],["Asr","İkindi","ikindi"],["Maghrib","Akşam","aksam"],["Isha","Yatsı","yatsi"]];
+  var EZ_NAMES = { sabah: "Ezan 1", ogle: "Ezan 2", ikindi: "Ezan 3", aksam: "Ezan 4", yatsi: "Ezan 5" };
+  var cfg = { on: true, vol: 0.8, off: 30, v: {}, f: {} };
+  var unlocked = false;
+  EZ.forEach(function (e) { cfg.v[e[0]] = true; cfg.f[e[0]] = e[2]; });
+  try { var sv = JSON.parse(localStorage.getItem("vakit-ayar") || "null"); if (sv) { cfg.on = sv.on !== false; cfg.vol = sv.vol || cfg.vol; cfg.off = sv.off === undefined ? 30 : sv.off; EZ.forEach(function (e) { if (sv.v && sv.v[e[0]] === false) cfg.v[e[0]] = false; if (sv.f && EZ_NAMES[sv.f[e[0]]]) cfg.f[e[0]] = sv.f[e[0]]; }); } } catch (e) {}
+  function save() { try { localStorage.setItem("vakit-ayar", JSON.stringify(cfg)); } catch (e) {} }
+  function hint() { $("ezanhint").style.display = (!unlocked && cfg.on) ? "block" : "none"; }
+  function play(file) {
+    var a = $("ezan");
+    a.src = "ezan/" + file + ".mp3"; a.volume = cfg.vol; a.currentTime = 0;
+    var p = a.play();
+    if (p && p["catch"]) p["catch"](function () { unlocked = false; hint(); });
+  }
+  function stop() { var a = $("ezan"); a.pause(); }
+  function unlock() {
+    if (unlocked) return;
+    var a = $("ezan");
+    a.muted = true; a.src = "ezan/sabah.mp3";
+    var p = a.play();
+    var done = function () { a.pause(); a.muted = false; a.removeAttribute("src"); unlocked = true; hint(); };
+    if (p && p.then) p.then(done, function () { a.muted = false; }); else done();
+  }
+  document.addEventListener("click", unlock, false);
+  document.addEventListener("keydown", unlock, false);
+  document.addEventListener("touchend", unlock, false);
+  function played(id) { try { return localStorage.getItem("vakit-ezan") === id; } catch (e) { return false; } }
+  function mark(id) { try { localStorage.setItem("vakit-ezan", id); } catch (e) {} }
+  function checkEzan() {
+    hint();
+    var p = state.prayer, n = now();
+    if (!cfg.on || !p || state.prayerDate !== ymd(n)) return;
+    var nowSec = n.h * 3600 + n.mi * 60 + new Date().getSeconds();
+    EZ.forEach(function (e) {
+      if (!cfg.v[e[0]]) return;
+      var trig = (e[0] === "Fajr" ? hm(p.times.Sunrise) - cfg.off : hm(p.times[e[0]])) * 60;
+      var id = state.prayerDate + "|" + e[0];
+      if (nowSec >= trig && nowSec < trig + 60 && !played(id)) { mark(id); play(cfg.f[e[0]]); }
+    });
+  }
+  setInterval(checkEzan, 5000);
+
+  // ---- Ayar paneli ----
+  function buildPanel() {
+    var h = "";
+    EZ.forEach(function (e) {
+      var opts = "";
+      for (var k in EZ_NAMES) opts += '<option value="' + k + '"' + (cfg.f[e[0]] === k ? " selected" : "") + ">" + EZ_NAMES[k] + "</option>";
+      h += '<div class="row"><input type="checkbox" data-k="' + e[0] + '"' + (cfg.v[e[0]] ? " checked" : "") + ' aria-label="' + e[1] + '"><span class="pn">' + e[1] + '</span><select data-f="' + e[0] + '">' + opts + '</select><button type="button" data-t="' + e[0] + '">▶</button></div>';
+    });
+    $("s-list").innerHTML = h;
+    $("s-on").checked = cfg.on; $("s-vol").value = cfg.vol; $("s-off").value = cfg.off;
+  }
+  $("gear").addEventListener("click", function () { buildPanel(); $("panel").className = "open"; });
+  $("close").addEventListener("click", function () { stop(); $("panel").className = ""; });
+  $("panel").addEventListener("click", function (ev) { if (ev.target === $("panel")) { stop(); $("panel").className = ""; } });
+  $("s-on").addEventListener("change", function () { cfg.on = this.checked; save(); hint(); });
+  $("s-vol").addEventListener("input", function () { cfg.vol = +this.value; $("ezan").volume = cfg.vol; save(); });
+  $("s-off").addEventListener("change", function () { var v = parseInt(this.value, 10); cfg.off = isNaN(v) ? 30 : Math.max(0, Math.min(120, v)); this.value = cfg.off; save(); });
+  $("s-list").addEventListener("change", function (ev) {
+    var t = ev.target;
+    if (t.getAttribute("data-k")) cfg.v[t.getAttribute("data-k")] = t.checked;
+    if (t.getAttribute("data-f")) cfg.f[t.getAttribute("data-f")] = t.value;
+    save();
+  });
+  $("s-list").addEventListener("click", function (ev) {
+    var k = ev.target.getAttribute && ev.target.getAttribute("data-t");
+    if (k) { unlocked = true; hint(); play(cfg.f[k]); }
+  });
+  setTimeout(unlock, 1500);
+  hint();
 })();
 </script>
 </body>
