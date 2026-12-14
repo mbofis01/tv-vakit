@@ -286,19 +286,18 @@
   setInterval(shift, 60000);
 
   // ---- Ezan ----
-  var EZ = [["Fajr","İmsak (Sabah)","sabah"],["Dhuhr","Öğle","ogle"],["Asr","İkindi","ikindi"],["Maghrib","Akşam","aksam"],["Isha","Yatsı","yatsi"]];
-  var EZ_NAMES = { sabah: "Ezan 1", ogle: "Ezan 2", ikindi: "Ezan 3", aksam: "Ezan 4", yatsi: "Ezan 5" };
+  var EZ = [["Fajr","İmsak (Sabah)","ezan"],["Dhuhr","Öğle","ezan"],["Asr","İkindi","ezan"],["Maghrib","Akşam","ezan"],["Isha","Yatsı","ezan"]];
   var cfg = { on: true, vol: 0.8, off: 30, v: {}, f: {} };
   var unlocked = false;
   EZ.forEach(function (e) { cfg.v[e[0]] = true; cfg.f[e[0]] = e[2]; });
-  try { var sv = JSON.parse(localStorage.getItem("vakit-ayar") || "null"); if (sv) { cfg.on = sv.on !== false; cfg.vol = sv.vol || cfg.vol; cfg.off = sv.off === undefined ? 30 : sv.off; EZ.forEach(function (e) { if (sv.v && sv.v[e[0]] === false) cfg.v[e[0]] = false; if (sv.f && EZ_NAMES[sv.f[e[0]]]) cfg.f[e[0]] = sv.f[e[0]]; }); } } catch (e) {}
+  try { var sv = JSON.parse(localStorage.getItem("vakit-ayar") || "null"); if (sv) { cfg.on = sv.on !== false; cfg.vol = sv.vol || cfg.vol; cfg.off = sv.off === undefined ? 30 : sv.off; EZ.forEach(function (e) { if (sv.v && sv.v[e[0]] === false) cfg.v[e[0]] = false; }); } } catch (e) {}
   function save() { try { localStorage.setItem("vakit-ayar", JSON.stringify(cfg)); } catch (e) {} }
   function hint() { $("ezanhint").style.display = (!unlocked && cfg.on) ? "block" : "none"; }
   var SILENT = "data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
   function play(file) {
     var a = $("ezan");
     a.muted = false; a.volume = cfg.vol;
-    a.src = "ezan/" + file + ".mp3?v=2";
+    a.src = "ezan/" + file + ".mp3?v=3";
     a.currentTime = 0;
     var p = a.play();
     if (p && p["catch"]) p["catch"](function (e) { if (e && e.name === "NotAllowedError") { unlocked = false; hint(); } });
@@ -336,9 +335,7 @@
   function buildPanel() {
     var h = "";
     EZ.forEach(function (e) {
-      var opts = "";
-      for (var k in EZ_NAMES) opts += '<option value="' + k + '"' + (cfg.f[e[0]] === k ? " selected" : "") + ">" + EZ_NAMES[k] + "</option>";
-      h += '<div class="row"><input type="checkbox" data-k="' + e[0] + '"' + (cfg.v[e[0]] ? " checked" : "") + ' aria-label="' + e[1] + '"><span class="pn">' + e[1] + '</span><select data-f="' + e[0] + '">' + opts + '</select><button type="button" data-t="' + e[0] + '">▶</button></div>';
+      h += '<div class="row"><input type="checkbox" data-k="' + e[0] + '"' + (cfg.v[e[0]] ? " checked" : "") + ' aria-label="' + e[1] + '"><span class="pn">' + e[1] + '</span><button type="button" data-t="' + e[0] + '">▶</button></div>';
     });
     $("s-list").innerHTML = h;
     $("s-on").checked = cfg.on; $("s-vol").value = cfg.vol; $("s-off").value = cfg.off;
@@ -352,7 +349,6 @@
   $("s-list").addEventListener("change", function (ev) {
     var t = ev.target;
     if (t.getAttribute("data-k")) cfg.v[t.getAttribute("data-k")] = t.checked;
-    if (t.getAttribute("data-f")) cfg.f[t.getAttribute("data-f")] = t.value;
     save();
   });
   $("s-list").addEventListener("click", function (ev) {

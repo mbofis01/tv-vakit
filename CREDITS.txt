@@ -21,9 +21,5 @@ n08.jpg: Roza Rasool, Masjid e Nabvi, Medina Munawara - panoramio (2).jpg — CC
 n09.jpg: المسجد النبوي الشريف.jpg — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File%3A%D8%A7%D9%84%D9%85%D8%B3%D8%AC%D8%AF_%D8%A7%D9%84%D9%86%D8%A8%D9%88%D9%8A_%D8%A7%D9%84%D8%B4%D8%B1%D9%8A%D9%81.jpg
 n10.jpg: The Enlightened City.jpg — CC BY 2.0 — https://commons.wikimedia.org/wiki/File%3AThe_Enlightened_City.jpg
 
-Ezan kayıtları (hepsi CC0 / kamu malı; mono ve 48 kbps MP3'e küçültüldü, ses seviyesi eşitlendi):
-ezan/sabah.mp3: "Call to Prayer Blue Mosque Istanbul" — lindacass — https://freesound.org/people/lindacass/sounds/456941/
-ezan/ogle.mp3: "Beautiful adhan" — Adam-synagda — https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
-ezan/ikindi.mp3: "Muslim Adan (Call For Prayer) Amman Jordan" — HashOil — https://freesound.org/people/HashOil/sounds/534968/
-ezan/aksam.mp3: "Muezzin's call to prayer in Almaty, Kazakhstan" — fthgurdy — https://freesound.org/people/fthgurdy/sounds/427428/
-ezan/yatsi.mp3: "Adhan/Call to Prayer" — sonically_sound — https://freesound.org/people/sonically_sound/sounds/639494/
+Ezan kaydı (CC0 / kamu malı; mono ve 48 kbps MP3'e küçültüldü, ses seviyesi eşitlendi):
+ezan/ezan.mp3: "Adhan/Call to Prayer" — sonically_sound — https://freesound.org/people/sonically_sound/sounds/639494/
