@@ -43,7 +43,7 @@
     background: rgba(10,16,30,0.66); border: 1px solid rgba(255,255,255,0.16);
     text-align: center; text-shadow: 0 calc(0.1 * var(--u)) calc(0.6 * var(--u)) rgba(0,0,0,0.5);
   }
-  #w-city { font-size: calc(1.7 * var(--u)); font-weight: 700; letter-spacing: 0.03em; }
+  #w-city { cursor: pointer; font-size: calc(1.7 * var(--u)); font-weight: 700; letter-spacing: 0.03em; }
   #w-icon { width: calc(7 * var(--u)); height: calc(7 * var(--u)); margin: calc(0.6 * var(--u)) auto 0; }
   #w-icon svg { width: 100%; height: 100%; }
   #w-temp { font-size: calc(5.4 * var(--u)); font-weight: 600; line-height: 1.05; }
@@ -87,11 +87,12 @@
 </style>
 </head>
 <body>
-  <button id="gear" type="button" title="Ezan ayarları" aria-label="Ezan ayarları">⚙</button>
+  <button id="gear" type="button" title="Ayarlar" aria-label="Ayarlar">⚙</button>
   <div id="ezanhint">🔇 Ezan sesi için sayfaya bir kez dokunun</div>
   <audio id="ezan" preload="none"></audio>
   <div id="panel"><div id="card">
-    <h2>Ezan ayarları</h2>
+    <h2>Ayarlar</h2>
+    <div class="row"><label for="s-city" class="pn">Şehir</label><select id="s-city"></select></div>
     <div class="row"><label for="s-on" class="pn">Ezan okunsun</label><input id="s-on" type="checkbox"></div>
     <div class="row"><label for="s-vol" class="pn">Ses</label><input id="s-vol" type="range" min="0.1" max="1" step="0.05"></div>
     <div class="row"><label for="s-off" class="pn">Sabah ezanı, güneşten önce (dk)</label><input id="s-off" type="number" min="0" max="120"></div>
@@ -109,7 +110,7 @@
     <div id="mid">
       <div id="clock"><span id="hh">--</span><span id="colon" class="colon">:</span><span id="mm">--</span></div>
       <div id="weather">
-        <div id="w-city">Antwerpen</div>
+        <div id="w-city"></div>
         <div id="w-icon"></div>
         <div id="w-temp">--°</div>
         <div id="w-desc"></div>
@@ -124,7 +125,20 @@
 
 <script>
 (function () {
-  var LAT = 51.22047, LON = 4.40026, TZ = "Europe/Brussels";
+  var TZ = "Europe/Brussels";
+  var CITIES = [
+    { id: "brussel", name: "Brüksel", lat: 50.8503, lon: 4.3517 },
+    { id: "antwerpen", name: "Anvers (Antwerpen)", short: "Antwerpen", lat: 51.22047, lon: 4.40026 },
+    { id: "gent", name: "Gent", lat: 51.0543, lon: 3.7174 },
+    { id: "charleroi", name: "Charleroi", lat: 50.4108, lon: 4.4446 },
+    { id: "liege", name: "Liège", lat: 50.6326, lon: 5.5797 },
+    { id: "brugge", name: "Brugge", lat: 51.2093, lon: 3.2247 },
+    { id: "namur", name: "Namur", lat: 50.4674, lon: 4.8720 },
+    { id: "leuven", name: "Leuven", lat: 50.8798, lon: 4.7005 }
+  ];
+  var city = CITIES[1];
+  try { var cid = localStorage.getItem("vakit-sehir"); CITIES.forEach(function (c) { if (c.id === cid) city = c; }); } catch (e) {}
+  var LAT = city.lat, LON = city.lon;
   var MONTHS = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
   var DAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
   var HIJRI = ["Muharrem","Safer","Rebiülevvel","Rebiülahir","Cemaziyelevvel","Cemaziyelahir","Recep","Şaban","Ramazan","Şevval","Zilkade","Zilhicce"];
@@ -285,6 +299,19 @@
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(shift, 60000);
 
+  // ---- Şehir ----
+  function applyCity(first) {
+    LAT = city.lat; LON = city.lon;
+    $("w-city").textContent = city.short || city.name;
+    if (!first) {
+      state.prayer = null; state.prayerDate = ""; state.weather = null;
+      $("prayers").innerHTML = '<div id="wait">Namaz vakitleri yükleniyor…</div>';
+      $("countdown").textContent = ""; $("w-temp").textContent = "--°"; $("w-desc").textContent = ""; $("w-minmax").textContent = ""; $("w-icon").innerHTML = "";
+      loadPrayer(); loadWeather();
+    }
+  }
+  applyCity(true);
+
   // ---- Ezan ----
   var EZ = [["Fajr","İmsak (Sabah)","ezan"],["Dhuhr","Öğle","ezan"],["Asr","İkindi","ezan"],["Maghrib","Akşam","ezan"],["Isha","Yatsı","ezan"]];
   var cfg = { on: true, vol: 0.8, off: 30, v: {}, f: {} };
@@ -338,11 +365,21 @@
       h += '<div class="row"><input type="checkbox" data-k="' + e[0] + '"' + (cfg.v[e[0]] ? " checked" : "") + ' aria-label="' + e[1] + '"><span class="pn">' + e[1] + '</span><button type="button" data-t="' + e[0] + '">▶</button></div>';
     });
     $("s-list").innerHTML = h;
+    var co = "";
+    CITIES.forEach(function (c) { co += '<option value="' + c.id + '"' + (c.id === city.id ? " selected" : "") + ">" + c.name + "</option>"; });
+    $("s-city").innerHTML = co;
     $("s-on").checked = cfg.on; $("s-vol").value = cfg.vol; $("s-off").value = cfg.off;
   }
   $("gear").addEventListener("click", function () { buildPanel(); $("panel").className = "open"; });
   $("close").addEventListener("click", function () { stop(); $("panel").className = ""; });
   $("panel").addEventListener("click", function (ev) { if (ev.target === $("panel")) { stop(); $("panel").className = ""; } });
+  $("s-city").addEventListener("change", function () {
+    var v = this.value;
+    CITIES.forEach(function (c) { if (c.id === v) city = c; });
+    try { localStorage.setItem("vakit-sehir", city.id); } catch (e) {}
+    applyCity(false);
+  });
+  $("w-city").addEventListener("click", function () { buildPanel(); $("panel").className = "open"; });
   $("s-on").addEventListener("change", function () { cfg.on = this.checked; save(); hint(); });
   $("s-vol").addEventListener("input", function () { cfg.vol = +this.value; $("ezan").volume = cfg.vol; save(); });
   $("s-off").addEventListener("change", function () { var v = parseInt(this.value, 10); cfg.off = isNaN(v) ? 30 : Math.max(0, Math.min(120, v)); this.value = cfg.off; save(); });
