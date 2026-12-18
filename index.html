@@ -100,6 +100,7 @@
   #card input[type=range] { width: 150px; vertical-align: middle; }
   #card input[type=checkbox] { width: 18px; height: 18px; }
   #card button { background: #2a3b5e; color: #fff; border: 1px solid #555; border-radius: 8px; padding: 4px 10px; font-size: 14px; cursor: pointer; }
+  #s-status { color: #ffe99a; font-weight: 600; }
   #card .note { font-size: 12.5px; color: #aebbd0; margin-top: 10px; line-height: 1.4; }
   #card #close { display: block; margin: 14px 0 0 auto; padding: 6px 18px; }
 </style>
@@ -116,6 +117,7 @@
     <div class="row"><label for="s-vol" class="pn">Ses</label><span class="rt"><input id="s-vol" type="range" min="0.1" max="1" step="0.05"></span></div>
     <div class="row"><label for="s-off" class="pn">Sabah ezanı, güneşten önce (dk)</label><span class="rt"><input id="s-off" type="number" min="0" max="120"></span></div>
     <div id="s-list"></div>
+    <div id="s-status" class="note"></div>
     <p class="note">Ayarlar yalnızca bu tarayıcıda saklanır. Tarayıcılar ses çalmak için sayfaya bir kez dokunmanızı ister; ezan, sayfa açıkken vaktinde okunur.</p>
     <button id="close" type="button">Tamam</button>
   </div></div>
@@ -515,32 +517,59 @@
   try { var sv = JSON.parse(localStorage.getItem("vakit-ayar") || "null"); if (sv) { cfg.on = sv.on !== false; cfg.vol = sv.vol || cfg.vol; cfg.off = sv.off === undefined ? 30 : sv.off; each(EZ, function (e) { if (sv.v && sv.v[e[0]] === false) cfg.v[e[0]] = false; }); } } catch (e) {}
   function save() { try { localStorage.setItem("vakit-ayar", JSON.stringify(cfg)); } catch (e) {} }
   function hint() { $("ezanhint").style.display = (!unlocked && cfg.on) ? "block" : "none"; }
-  var SILENT = "data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  // Ses: tek <audio> elemanı. Eski tarayıcılar sesi yalnız dokunuş/tuş anında başlatmaya izin verir,
+  // bu yüzden ilk dokunuşta aynı elemanla kısa sessiz bir mp3 çalınır (data: WAV eski TV'de çalmıyor).
+  var SILENT = "ezan/sessiz.mp3";
+  var busy = false; // ezan çalıyor/yükleniyor: kilit açma bu sırada sese dokunmaz
+  function status(msg) { var e = $("s-status"); if (e) setText("s-status", msg ? "Ses: " + msg : ""); }
   function play(file) {
     var a = $("ezan");
+    busy = true;
     try {
       a.muted = false; a.volume = cfg.vol;
       a.src = "ezan/" + file + ".mp3?v=3";
-      try { a.currentTime = 0; } catch (e) {}
+      try { a.load(); } catch (e) {}
+      status("yükleniyor…");
       var p = a.play();
-      if (p && p["catch"]) p["catch"](function (e) { if (e && e.name === "NotAllowedError") { unlocked = false; hint(); } });
-    } catch (e) { report("ses: " + e.message); }
+      if (p && p["catch"]) p["catch"](function (e) {
+        if (e && e.name === "NotAllowedError") { unlocked = false; hint(); status("tarayıcı izin vermedi, bir kez dokunup tekrar deneyin"); busy = false; }
+        else if (e && e.name !== "AbortError") { status("çalınamadı (" + e.name + ")"); report("ses: " + e.name + " " + e.message); busy = false; }
+      });
+    } catch (e) { busy = false; status("çalınamadı (" + e.message + ")"); report("ses: " + e.message); }
   }
-  function stop() { try { $("ezan").pause(); } catch (e) {} }
-  // Tarayıcı ses iznini ilk dokunuşta verir: sessiz bir dosyayı çalıp bırakırız
+  function stop() { busy = false; try { $("ezan").pause(); } catch (e) {} status(""); }
+  (function () {
+    var a = $("ezan");
+    function on(ev, fn) { try { a.addEventListener(ev, fn, false); } catch (e) {} }
+    on("playing", function () { if (a.src.indexOf(SILENT) < 0) { unlocked = true; hint(); status("çalıyor"); } });
+    on("waiting", function () { if (busy) status("yükleniyor…"); });
+    on("ended", function () { if (busy) { busy = false; status(""); } });
+    on("error", function () {
+      if (!busy) return;
+      busy = false;
+      var c = a.error ? a.error.code : 0;
+      var why = { 1: "iptal edildi", 2: "ağ hatası", 3: "dosya çözülemedi", 4: "bu tarayıcı dosyayı desteklemiyor" }[c] || "bilinmeyen hata";
+      status("hata: " + why + " (kod " + c + ")");
+      report("ses hatası kod " + c);
+    });
+  })();
+  // İlk dokunuşta sesi aç. Ezan çalarken ya da yüklenirken hiçbir şey yapmaz.
   function unlock() {
-    if (unlocked) return;
+    if (unlocked || busy) return;
     var a = $("ezan");
     try {
       a.muted = false; a.src = SILENT;
       var p = a.play();
-      var done = function () { unlocked = true; hint(); if (a.src === SILENT) a.pause(); };
-      if (p && p.then) p.then(done, function () {}); else done();
+      var ok = function () { unlocked = true; hint(); if (!busy) a.pause(); };
+      // İzin reddi dışındaki hatalarda (format vb.) da dokunuş yapıldı sayılır, tekrar denenmez
+      if (p && p.then) p.then(ok, function (e) { if (!(e && e.name === "NotAllowedError")) { unlocked = true; hint(); } });
+      else ok();
     } catch (e) { unlocked = true; hint(); }
   }
-  document.addEventListener("click", unlock, false);
-  document.addEventListener("keydown", unlock, false);
-  document.addEventListener("touchend", unlock, false);
+  // Yakalama aşamasında: düğmenin kendi işinden ÖNCE çalışsın, sonra ▶ ezanı başlatsın
+  document.addEventListener("click", unlock, true);
+  document.addEventListener("keydown", unlock, true);
+  document.addEventListener("touchend", unlock, true);
   function played(id) { try { return localStorage.getItem("vakit-ezan") === id; } catch (e) { return false; } }
   function mark(id) { try { localStorage.setItem("vakit-ezan", id); } catch (e) {} }
   function checkEzan() {
@@ -597,7 +626,9 @@
   }, false);
   $("s-list").addEventListener("click", function (ev) {
     var k = ev.target.getAttribute && ev.target.getAttribute("data-t");
-    if (k) play(cfg.f[k]);
+    if (!k) return;
+    var a = $("ezan");
+    if (busy && !a.paused) stop(); else play(cfg.f[k]); // ikinci basış durdurur
   }, false);
   hint();
 })();
