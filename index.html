@@ -537,11 +537,10 @@
   }
   var busy = false;   // ezan çalıyor/yükleniyor: kilit açma bu sırada sese dokunmaz
   var gen = 0;        // her play/stop yeni kuşak; eski geri çağrılar kendini iptal eder
-  var wayIdx = 0, blobUrl = null;
+  var wayIdx = 0, blobCache = {}, shown = false; // shown: "çalıyor" yazıldı mı
   var SILENT = "ezan/sessiz.m4a";
   function status(msg) { if ($("s-status")) setText("s-status", msg ? "Ses: " + msg : ""); }
   function makeUrl(blob) { var U = window.URL || window.webkitURL; return U && U.createObjectURL ? U.createObjectURL(blob) : null; }
-  function freeUrl(u) { var U = window.URL || window.webkitURL; try { if (u && U.revokeObjectURL) U.revokeObjectURL(u); } catch (e) {} }
   function getBin(url, type, ok, bad) {
     var x = new XMLHttpRequest();
     try { x.open("GET", url, true); x.responseType = type; } catch (e) { bad("xhr"); return; }
@@ -559,6 +558,7 @@
     if (g !== gen) return;
     if (wayIdx >= WAYS.length) { busy = false; status("hata: bu cihazda hiçbir yolla çalınamadı"); return; }
     var w = WAYS[wayIdx], my = wayIdx, a = $("ezan");
+    shown = false;
     if (w.wa) { playParts(g, w); return; }
     status("yükleniyor… (" + w.id + ")");
     function go(src) {
@@ -575,12 +575,20 @@
       } catch (e) { advance(g, my, e.message); }
     }
     if (!w.blob) { go(w.url); return; }
+    if (blobCache[w.url]) { go(blobCache[w.url]); return; } // önceden indirildi: beklemeden çal
     getBin(w.url, "blob", function (b) {
       var u = makeUrl(b);
       if (!u) { advance(g, my, "blob adresi yok"); return; }
-      freeUrl(blobUrl); blobUrl = u; go(u);
+      blobCache[w.url] = u; go(u);
     }, function (why) { advance(g, my, "indirilemedi " + why); });
   }
+  // Hatırlanan yol "indir, sonra çal" ise dosyayı açılışta indirip hazır tut (vakitte gecikme olmasın)
+  setTimeout(safe("ses ön yükleme", function () {
+    var last = null; try { last = localStorage.getItem("vakit-ses-yol"); } catch (e) {}
+    each(WAYS, function (w) {
+      if (w.id === last && w.blob && !blobCache[w.url]) getBin(w.url, "blob", function (b) { var u = makeUrl(b); if (u) blobCache[w.url] = u; }, function () {});
+    });
+  }), 5000);
   function play() { stop(true); preferWay(); busy = true; gen++; wayIdx = 0; tryWay(gen); }
 
   // Web Audio, parça parça: en fazla 2 parça önden indirilir/çözülür, çalınan bırakılır
@@ -641,8 +649,15 @@
     var a = $("ezan");
     function on(ev, fn) { try { a.addEventListener(ev, fn, false); } catch (e) {} }
     function isEzan() { return busy && a.src && a.src.indexOf("sessiz") < 0; }
-    on("playing", function () { if (isEzan() && WAYS[wayIdx]) { unlocked = true; hint(); remember(WAYS[wayIdx]); status("çalıyor (" + WAYS[wayIdx].id + ")"); } });
-    on("waiting", function () { if (isEzan()) status("yükleniyor…"); });
+    // Eski TV "playing" olayını göndermeyebiliyor: ilerleyen zaman (timeupdate) da çalıyor demektir
+    function nowPlaying() {
+      if (!isEzan() || !WAYS[wayIdx] || shown) return;
+      shown = true; unlocked = true; hint(); remember(WAYS[wayIdx]);
+      status("çalıyor (" + WAYS[wayIdx].id + ")");
+    }
+    on("playing", nowPlaying);
+    on("timeupdate", function () { if (a.currentTime > 0) nowPlaying(); });
+    on("waiting", function () { if (isEzan() && !shown) status("yükleniyor…"); });
     on("ended", function () { if (isEzan()) { busy = false; status(""); } });
     on("error", function () {
       if (!isEzan() || !WAYS[wayIdx] || WAYS[wayIdx].wa) return;
