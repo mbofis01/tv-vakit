@@ -518,45 +518,102 @@
   function save() { try { localStorage.setItem("vakit-ayar", JSON.stringify(cfg)); } catch (e) {} }
   function hint() { $("ezanhint").style.display = (!unlocked && cfg.on) ? "block" : "none"; }
   // Ses: tek <audio> elemanı. Eski tarayıcılar sesi yalnız dokunuş/tuş anında başlatmaya izin verir,
-  // bu yüzden ilk dokunuşta aynı elemanla kısa sessiz bir mp3 çalınır (data: WAV eski TV'de çalmıyor).
-  var SILENT = "ezan/sessiz.mp3";
-  var busy = false; // ezan çalıyor/yükleniyor: kilit açma bu sırada sese dokunmaz
-  function status(msg) { var e = $("s-status"); if (e) setText("s-status", msg ? "Ses: " + msg : ""); }
-  function play(file) {
-    var a = $("ezan");
-    busy = true;
+  // bu yüzden ilk dokunuşta aynı elemanla kısa sessiz bir dosya çalınır.
+  // Biçim yedek zinciri: TV bir dosyayı "desteklenmiyor" (kod 3/4) derse sıradaki denenir;
+  // hiçbiri olmazsa ses Web Audio ile sayfada çözülür (sunucunun dosya türü bildirimine bakmaz).
+  var SOURCES = [
+    ["ezan/ezan.m4a", 'audio/mp4; codecs="mp4a.40.2"'],
+    ["ezan/ezan.mp4", 'video/mp4; codecs="mp4a.40.2"'],
+    ["ezan/ezan-temiz.mp3", "audio/mpeg"],
+    ["ezan/ezan.mp3", "audio/mpeg"]
+  ];
+  function canPlay(t) { try { return $("ezan").canPlayType ? $("ezan").canPlayType(t) : "maybe"; } catch (e) { return "maybe"; } }
+  (function () { // tarayıcının "çalabilirim" dediklerini öne al
+    var yes = [], no = [];
+    each(SOURCES, function (x) { (canPlay(x[1]) ? yes : no).push(x); });
+    SOURCES = yes.concat(no);
+  })();
+  var SILENT = canPlay('audio/mp4; codecs="mp4a.40.2"') ? "ezan/sessiz.m4a" : "ezan/sessiz.mp3";
+  var busy = false;   // ezan çalıyor/yükleniyor: kilit açma bu sırada sese dokunmaz
+  var srcIdx = 0;
+  var wa = null, waSrc = null, waBuf = null;
+  function status(msg) { if ($("s-status")) setText("s-status", msg ? "Ses: " + msg : ""); }
+  function name(u) { return u.split("/").pop(); }
+  // Aynı dosyanın hatası iki yoldan (play reddi + error olayı) gelebilir: yalnız bir kez ilerle
+  function advance(from) { if (busy && srcIdx === from) { srcIdx++; tryNext(); } }
+  function tryNext() {
+    var a = $("ezan"), my = srcIdx;
+    if (srcIdx >= SOURCES.length) { playWA(); return; }
+    var u = SOURCES[srcIdx][0];
     try {
       a.muted = false; a.volume = cfg.vol;
-      a.src = "ezan/" + file + ".mp3?v=3";
+      a.src = u;
       try { a.load(); } catch (e) {}
-      status("yükleniyor…");
+      status("yükleniyor… (" + name(u) + ")");
       var p = a.play();
       if (p && p["catch"]) p["catch"](function (e) {
-        if (e && e.name === "NotAllowedError") { unlocked = false; hint(); status("tarayıcı izin vermedi, bir kez dokunup tekrar deneyin"); busy = false; }
-        else if (e && e.name !== "AbortError") { status("çalınamadı (" + e.name + ")"); report("ses: " + e.name + " " + e.message); busy = false; }
+        if (!busy) return;
+        if (e && e.name === "NotAllowedError") { unlocked = false; hint(); busy = false; status("tarayıcı izin vermedi, bir kez dokunup tekrar deneyin"); }
+        else if (e && e.name === "NotSupportedError") { report("ses: " + name(u) + " desteklenmiyor"); advance(my); }
       });
-    } catch (e) { busy = false; status("çalınamadı (" + e.message + ")"); report("ses: " + e.message); }
+    } catch (e) { report("ses: " + e.message); advance(my); }
   }
-  function stop() { busy = false; try { $("ezan").pause(); } catch (e) {} status(""); }
+  function play() { stopWA(); busy = true; srcIdx = 0; tryNext(); }
+  // Son çare: dosyayı indirip sayfada çöz, Web Audio ile çal
+  function playWA() {
+    var C = window.AudioContext || window.webkitAudioContext;
+    if (!C) { busy = false; status("hata: bu tarayıcı hiçbir ses biçimini çalamıyor"); return; }
+    try { if (!wa) wa = new C(); if (wa.resume && wa.state === "suspended") wa.resume(); } catch (e) { busy = false; status("hata: Web Audio açılamadı"); return; }
+    function start(buf) {
+      if (!busy) return;
+      try {
+        waSrc = wa.createBufferSource(); waSrc.buffer = buf;
+        var g = wa.createGain ? wa.createGain() : wa.createGainNode();
+        g.gain.value = cfg.vol;
+        waSrc.connect(g); g.connect(wa.destination);
+        waSrc.onended = function () { busy = false; status(""); };
+        if (waSrc.start) waSrc.start(0); else waSrc.noteOn(0);
+        unlocked = true; hint();
+        status("çalıyor (Web Audio)");
+      } catch (e) { busy = false; status("hata: " + e.message); }
+    }
+    if (waBuf) { start(waBuf); return; }
+    status("yükleniyor… (Web Audio)");
+    var x = new XMLHttpRequest();
+    x.open("GET", "ezan/ezan-temiz.mp3", true);
+    x.responseType = "arraybuffer";
+    x.onload = function () {
+      if (x.status !== 200) { busy = false; status("hata: dosya indirilemedi (" + x.status + ")"); return; }
+      try {
+        var r = wa.decodeAudioData(x.response, function (b) { waBuf = b; start(b); }, function () { busy = false; status("hata: ses çözülemedi"); });
+        if (r && r["catch"]) r["catch"](function () {});
+      } catch (e) { busy = false; status("hata: " + e.message); }
+    };
+    x.onerror = function () { busy = false; status("hata: dosya indirilemedi"); };
+    x.send();
+  }
+  function stopWA() { if (waSrc) { try { if (waSrc.stop) waSrc.stop(0); else waSrc.noteOff(0); } catch (e) {} waSrc = null; } }
+  function stop() { busy = false; stopWA(); try { $("ezan").pause(); } catch (e) {} status(""); }
   (function () {
     var a = $("ezan");
     function on(ev, fn) { try { a.addEventListener(ev, fn, false); } catch (e) {} }
-    on("playing", function () { if (a.src.indexOf(SILENT) < 0) { unlocked = true; hint(); status("çalıyor"); } });
+    on("playing", function () { if (busy && a.src.indexOf("sessiz") < 0) { unlocked = true; hint(); status("çalıyor (" + name(a.src) + ")"); } });
     on("waiting", function () { if (busy) status("yükleniyor…"); });
-    on("ended", function () { if (busy) { busy = false; status(""); } });
+    on("ended", function () { if (busy && a.src.indexOf("sessiz") < 0) { busy = false; status(""); } });
     on("error", function () {
-      if (!busy) return;
-      busy = false;
+      if (!busy || a.src.indexOf("sessiz") >= 0) return;
       var c = a.error ? a.error.code : 0;
-      var why = { 1: "iptal edildi", 2: "ağ hatası", 3: "dosya çözülemedi", 4: "bu tarayıcı dosyayı desteklemiyor" }[c] || "bilinmeyen hata";
-      status("hata: " + why + " (kod " + c + ")");
-      report("ses hatası kod " + c);
+      report("ses hatası kod " + c + " " + name(a.src));
+      if (c === 3 || c === 4 || c === 0) { advance(srcIdx); return; }
+      busy = false;
+      status("hata: " + (c === 2 ? "ağ hatası" : c === 1 ? "iptal edildi" : "bilinmeyen") + " (kod " + c + ")");
     });
   })();
   // İlk dokunuşta sesi aç. Ezan çalarken ya da yüklenirken hiçbir şey yapmaz.
   function unlock() {
     if (unlocked || busy) return;
     var a = $("ezan");
+    try { var C = window.AudioContext || window.webkitAudioContext; if (C && !wa) wa = new C(); if (wa && wa.resume && wa.state === "suspended") wa.resume(); } catch (e) {}
     try {
       a.muted = false; a.src = SILENT;
       var p = a.play();
@@ -581,7 +638,7 @@
       if (!cfg.v[e[0]]) return;
       var trig = (e[0] === "Fajr" ? hm(p.times.Sunrise) - cfg.off : hm(p.times[e[0]])) * 60;
       var id = state.prayerDate + "|" + e[0];
-      if (nowSec >= trig && nowSec < trig + 60 && !played(id)) { mark(id); play(cfg.f[e[0]]); }
+      if (nowSec >= trig && nowSec < trig + 60 && !played(id)) { mark(id); play(); }
     });
   }
   setInterval(safe("ezan", checkEzan), 5000);
@@ -615,7 +672,7 @@
     applyCity(false);
   }), false);
   $("s-on").addEventListener("change", function () { cfg.on = this.checked; save(); hint(); }, false);
-  function setVol() { cfg.vol = +this.value; $("ezan").volume = cfg.vol; save(); }
+  function setVol() { cfg.vol = +this.value; try { $("ezan").volume = cfg.vol; } catch (e) {} save(); }
   $("s-vol").addEventListener("input", setVol, false);
   $("s-vol").addEventListener("change", setVol, false);
   $("s-off").addEventListener("change", function () { var v = parseInt(this.value, 10); cfg.off = isNaN(v) ? 30 : Math.max(0, Math.min(120, v)); this.value = cfg.off; save(); }, false);
@@ -627,8 +684,7 @@
   $("s-list").addEventListener("click", function (ev) {
     var k = ev.target.getAttribute && ev.target.getAttribute("data-t");
     if (!k) return;
-    var a = $("ezan");
-    if (busy && !a.paused) stop(); else play(cfg.f[k]); // ikinci basış durdurur
+    if (busy) stop(); else play(); // ikinci basış durdurur
   }, false);
   hint();
 })();
