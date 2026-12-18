@@ -2,6 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vakit">
@@ -11,98 +12,109 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
 <title>Vakit</title>
+<!--
+  Eski TV / telefon tarayıcıları için yazıldı (Samsung Tizen, eski Android, eski iOS):
+  - CSS değişkeni, min()/max(), flex gap, inset yok. Ölçüler rem; 1rem'i betik ekrana göre ayarlar.
+  - Yerleşim flex'e değil, konumlandırma ve tabloya dayanır.
+  - Namaz vakitleri ve Hicri tarih sayfada hesaplanır (internet gerekmez). Yalnız hava durumu dışarıdan gelir.
+  - Betik ES5; Intl, Promise, fetch, ok fonksiyonu kullanılmaz.
+-->
 <style>
-  :root { --u: min(1vw, 1.7778vh); }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 12px; }
+  * { -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #05070c; }
-  body {
-    font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
-    color: #fff;
-  }
+  body { font-family: "Segoe UI", "Helvetica Neue", Helvetica, Arial, "SamsungOne", "Tizen Sans", sans-serif; color: #fff; }
 
-  /* Blurred aerial photo of the Kaaba, slow drift to avoid burn-in */
+  /* Kâbe ve Mescid-i Nebevi fotoğrafları, ekran izi olmasın diye yavaş kayma */
   .bgl {
     position: fixed; left: -3%; top: -3%; width: 106%; height: 106%;
-    background: #05070c center center / cover no-repeat;
+    background-color: #05070c; background-position: center center; background-repeat: no-repeat;
+    -webkit-background-size: cover; background-size: cover;
     opacity: 0; -webkit-transition: opacity 3s ease-in-out; transition: opacity 3s ease-in-out;
-    -webkit-animation: drift 120s ease-in-out infinite alternate;
-    animation: drift 120s ease-in-out infinite alternate;
+    -webkit-animation: drift 120s ease-in-out infinite alternate; animation: drift 120s ease-in-out infinite alternate;
   }
   .bgl.show { opacity: 1; }
   @-webkit-keyframes drift { from { -webkit-transform: scale(1) translate(0,0); } to { -webkit-transform: scale(1.06) translate(-1.2%, -1%); } }
   @keyframes drift { from { transform: scale(1) translate(0,0); } to { transform: scale(1.06) translate(-1.2%, -1%); } }
 
-  #stage { position: fixed; left: 0; top: 0; right: 0; bottom: 0; padding: calc(3.4 * var(--u)) calc(4.2 * var(--u)) calc(3 * var(--u)); display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  .box { background: #0a101e; background: rgba(10,16,30,0.66); }
 
-  #top { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: flex-start; align-items: flex-start; }
-  #brand { font-size: calc(3.4 * var(--u)); font-weight: 700; letter-spacing: 0.04em; padding: calc(0.4 * var(--u)) calc(1.8 * var(--u)) calc(0.6 * var(--u)); border-radius: calc(1.6 * var(--u)); background: rgba(10,16,30,0.66); }
-  #datebox { text-align: right; padding: calc(0.7 * var(--u)) calc(1.8 * var(--u)) calc(0.8 * var(--u)); border-radius: calc(1.6 * var(--u)); background: rgba(10,16,30,0.66); }
-  #date { font-size: calc(2.5 * var(--u)); font-weight: 600; }
-  #hijri { font-size: calc(1.6 * var(--u)); font-weight: 500; color: #f6e7a8; margin-top: calc(0.3 * var(--u)); }
+  #stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; }
 
-  #mid { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; min-height: 0; }
-  #clock { font-size: calc(22 * var(--u)); font-weight: 300; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 calc(0.4 * var(--u)) calc(2.4 * var(--u)) rgba(0,0,0,0.65); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #top { position: absolute; left: 4.2rem; right: 4.2rem; top: 3.4rem; }
+  #brand { float: left; font-size: 3.4rem; font-weight: 700; letter-spacing: 0.04em; padding: 0.4rem 1.8rem 0.6rem; border-radius: 1.6rem; }
+  #datebox { float: right; text-align: right; padding: 0.7rem 1.8rem 0.8rem; border-radius: 1.6rem; }
+  #date { font-size: 2.5rem; font-weight: 600; }
+  #hijri { font-size: 1.6rem; font-weight: 500; color: #f6e7a8; margin-top: 0.3rem; }
+
+  #mid { position: absolute; left: 4.2rem; right: 4.2rem; top: 10rem; bottom: 16.5rem; }
+  #midt { display: table; width: 100%; height: 100%; }
+  #clockcell { display: table-cell; vertical-align: middle; text-align: left; }
+  #wxcell { display: table-cell; vertical-align: middle; text-align: right; width: 24rem; }
+  #clock { font-size: 22rem; font-weight: 300; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 0.4rem 2.4rem rgba(0,0,0,0.65); white-space: nowrap; }
   #clock .colon { display: inline-block; margin: 0 0.01em; position: relative; top: -0.04em; }
   #clock .colon.dim { opacity: 0.25; }
 
   #weather {
-    min-width: calc(19 * var(--u)); padding: calc(1.8 * var(--u)) calc(2 * var(--u)); border-radius: calc(2 * var(--u));
-    background: rgba(10,16,30,0.66); border: 1px solid rgba(255,255,255,0.16);
-    text-align: center; text-shadow: 0 calc(0.1 * var(--u)) calc(0.6 * var(--u)) rgba(0,0,0,0.5);
+    display: inline-block; min-width: 19rem; padding: 1.8rem 2rem; border-radius: 2rem;
+    border: 1px solid #3a4152; border: 1px solid rgba(255,255,255,0.16);
+    text-align: center; text-shadow: 0 0.1rem 0.6rem rgba(0,0,0,0.5);
   }
-  #w-city { cursor: pointer; font-size: calc(1.7 * var(--u)); font-weight: 700; letter-spacing: 0.03em; }
-  #w-icon { width: calc(7 * var(--u)); height: calc(7 * var(--u)); margin: calc(0.6 * var(--u)) auto 0; }
+  #w-city { cursor: pointer; font-size: 1.7rem; font-weight: 700; letter-spacing: 0.03em; }
+  #w-icon { width: 7rem; height: 7rem; margin: 0.6rem auto 0; }
   #w-icon svg { width: 100%; height: 100%; }
-  #w-temp { font-size: calc(5.4 * var(--u)); font-weight: 600; line-height: 1.05; }
-  #w-desc { font-size: calc(1.6 * var(--u)); color: #dbe6f5; margin-top: calc(0.3 * var(--u)); }
-  #w-minmax { font-size: calc(1.3 * var(--u)); color: #aebbd0; margin-top: calc(0.4 * var(--u)); }
+  #w-temp { font-size: 5.4rem; font-weight: 600; line-height: 1.05; }
+  #w-desc { font-size: 1.6rem; color: #dbe6f5; margin-top: 0.3rem; }
+  #w-minmax { white-space: nowrap; font-size: 1.3rem; color: #aebbd0; margin-top: 0.4rem; }
 
-  #prayerwrap { margin-top: calc(0.4 * var(--u)); }
-  #countdown { display: table; margin: 0 auto calc(1 * var(--u)); text-align: center; font-size: calc(1.7 * var(--u)); font-weight: 600; color: #f6e7a8; padding: calc(0.4 * var(--u)) calc(1.8 * var(--u)) calc(0.5 * var(--u)); border-radius: calc(1.4 * var(--u)); background: rgba(10,16,30,0.66); }
-  #countdown:empty { display: none; }
-  #prayers { display: -webkit-flex; display: flex; }
-  .p {
-    -webkit-flex: 1; flex: 1; margin-right: calc(1.2 * var(--u)); padding: calc(1.3 * var(--u)) calc(0.6 * var(--u)) calc(1.2 * var(--u)); border-radius: calc(1.6 * var(--u)); text-align: center;
-    background: rgba(10,16,30,0.66); border: 1px solid rgba(255,255,255,0.14);
-  }
-  .p:last-child { margin-right: 0; }
-  .p .n { font-size: calc(1.7 * var(--u)); font-weight: 600; color: #c4d0e2; }
-  .p .t { font-size: calc(3.6 * var(--u)); font-weight: 700; margin-top: calc(0.4 * var(--u)); font-variant-numeric: tabular-nums; }
+  #prayerwrap { position: absolute; left: 4.2rem; right: 4.2rem; bottom: 3rem; }
+  #cdrow { text-align: center; height: 3.6rem; }
+  #countdown { display: inline-block; font-size: 1.7rem; font-weight: 600; color: #f6e7a8; padding: 0.4rem 1.8rem 0.5rem; border-radius: 1.4rem; }
+  #prayers { display: table; table-layout: fixed; width: 100%; border-collapse: separate; border-spacing: 1.2rem 0; }
+  #prayersout { margin: 0 -1.2rem; }
+  .p { display: table-cell; padding: 1.3rem 0.6rem 1.2rem; border-radius: 1.6rem; text-align: center; border: 1px solid #333a49; border: 1px solid rgba(255,255,255,0.14); }
+  .p .n { font-size: 1.7rem; font-weight: 600; color: #c4d0e2; }
+  .p .t { font-size: 3.6rem; font-weight: 700; margin-top: 0.4rem; }
   .p.past .n, .p.past .t { color: #9fb0c8; }
-  .p.next { background: rgba(72,58,14,0.85); border: calc(0.2 * var(--u)) solid #ffe99a; opacity: 1; }
+  .p.next { background: #483a0e; background: rgba(72,58,14,0.85); border: 0.2rem solid #ffe99a; }
   .p.next .n { color: #fff3c4; }
   .p.next .t { color: #ffe99a; }
-  #wait { text-align: center; font-size: calc(1.8 * var(--u)); color: #c4d0e2; }
 
-  #gear { position: fixed; right: calc(1.2 * var(--u)); bottom: calc(1.2 * var(--u)); width: calc(3.2 * var(--u)); height: calc(3.2 * var(--u)); min-width: 32px; min-height: 32px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(10,16,30,0.66); color: #fff; font-size: calc(1.8 * var(--u)); line-height: 1; cursor: pointer; opacity: 0.55; z-index: 5; }
+  #gear { position: fixed; right: 1.2rem; bottom: 1.2rem; width: 3.2rem; height: 3.2rem; min-width: 32px; min-height: 32px; border-radius: 50%; border: 1px solid #555; color: #fff; font-size: 1.8rem; line-height: 1; cursor: pointer; opacity: 0.55; z-index: 5; }
   #gear:hover, #gear:focus { opacity: 1; }
-  #ezanhint { position: fixed; left: 50%; top: calc(1.2 * var(--u)); transform: translateX(-50%); padding: calc(0.5 * var(--u)) calc(1.4 * var(--u)); border-radius: calc(1.2 * var(--u)); font-size: max(13px, calc(1.4 * var(--u))); font-weight: 600; background: rgba(200,60,60,0.9); display: none; z-index: 5; cursor: pointer; }
-  #panel { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(5,7,12,0.6); }
-  #panel.open { display: flex; }
-  #card { width: min(92vw, 460px); max-height: 92vh; overflow: auto; padding: 20px 22px; border-radius: 18px; background: rgba(14,22,40,0.96); border: 1px solid rgba(255,255,255,0.18); font-size: 15px; }
+  #ezanhint { position: fixed; left: 0; right: 0; top: 1.2rem; text-align: center; display: none; z-index: 5; }
+  #ezanhint span { display: inline-block; padding: 0.5rem 1.4rem; border-radius: 1.2rem; font-size: 14px; font-weight: 600; background: #c83c3c; cursor: pointer; }
+  #err { position: fixed; left: 0; top: 0; right: 0; z-index: 20; background: #a00; color: #fff; font: 13px/1.4 monospace; padding: 6px 10px; display: none; white-space: pre-wrap; }
+
+  #panel { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 10; display: none; background: #05070c; background: rgba(5,7,12,0.6); overflow: auto; }
+  #panel.open { display: block; }
+  #card { width: 92%; max-width: 460px; margin: 4% auto; padding: 20px 22px; border-radius: 18px; background: #0e1628; background: rgba(14,22,40,0.96); border: 1px solid #444; font-size: 15px; }
   #card h2 { font-size: 19px; margin-bottom: 12px; }
-  #card .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,0.08); }
-  #card .row:first-of-type { border-top: 0; }
-  #card select, #card input[type=number] { background: #1b2740; color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 4px 6px; font-size: 14px; }
+  #card .row { overflow: hidden; padding: 7px 0; border-top: 1px solid #1f2738; line-height: 28px; }
+  #card .row.first { border-top: 0; }
+  #card .row .pn { font-weight: 600; }
+  #card .row .rt { float: right; }
+  #card .row input[type=checkbox] { vertical-align: middle; margin-right: 8px; }
+  #card select, #card input[type=number] { background: #1b2740; color: #fff; border: 1px solid #555; border-radius: 8px; padding: 4px 6px; font-size: 14px; }
   #card input[type=number] { width: 64px; }
-  #card input[type=range] { width: 150px; }
+  #card input[type=range] { width: 150px; vertical-align: middle; }
   #card input[type=checkbox] { width: 18px; height: 18px; }
-  #card button { background: #2a3b5e; color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; padding: 4px 10px; font-size: 14px; cursor: pointer; }
-  #card .pn { flex: 1; font-weight: 600; }
+  #card button { background: #2a3b5e; color: #fff; border: 1px solid #555; border-radius: 8px; padding: 4px 10px; font-size: 14px; cursor: pointer; }
   #card .note { font-size: 12.5px; color: #aebbd0; margin-top: 10px; line-height: 1.4; }
   #card #close { display: block; margin: 14px 0 0 auto; padding: 6px 18px; }
 </style>
 </head>
 <body>
-  <button id="gear" type="button" title="Ayarlar" aria-label="Ayarlar">⚙</button>
-  <div id="ezanhint">🔇 Ezan sesi için sayfaya bir kez dokunun</div>
+  <div id="err"></div>
+  <button id="gear" class="box" type="button" title="Ayarlar" aria-label="Ayarlar">&#9881;</button>
+  <div id="ezanhint"><span>Ezan sesi için sayfaya bir kez dokunun</span></div>
   <audio id="ezan" preload="none"></audio>
   <div id="panel"><div id="card">
     <h2>Ayarlar</h2>
-    <div class="row"><label for="s-city" class="pn">Şehir</label><select id="s-city"></select></div>
-    <div class="row"><label for="s-on" class="pn">Ezan okunsun</label><input id="s-on" type="checkbox"></div>
-    <div class="row"><label for="s-vol" class="pn">Ses</label><input id="s-vol" type="range" min="0.1" max="1" step="0.05"></div>
-    <div class="row"><label for="s-off" class="pn">Sabah ezanı, güneşten önce (dk)</label><input id="s-off" type="number" min="0" max="120"></div>
+    <div class="row first"><label for="s-city" class="pn">Şehir</label><span class="rt"><select id="s-city"></select></span></div>
+    <div class="row"><label for="s-on" class="pn">Ezan okunsun</label><span class="rt"><input id="s-on" type="checkbox"></span></div>
+    <div class="row"><label for="s-vol" class="pn">Ses</label><span class="rt"><input id="s-vol" type="range" min="0.1" max="1" step="0.05"></span></div>
+    <div class="row"><label for="s-off" class="pn">Sabah ezanı, güneşten önce (dk)</label><span class="rt"><input id="s-off" type="number" min="0" max="120"></span></div>
     <div id="s-list"></div>
     <p class="note">Ayarlar yalnızca bu tarayıcıda saklanır. Tarayıcılar ses çalmak için sayfaya bir kez dokunmanızı ister; ezan, sayfa açıkken vaktinde okunur.</p>
     <button id="close" type="button">Tamam</button>
@@ -111,28 +123,44 @@
   <div id="bgB" class="bgl"></div>
   <div id="stage">
     <div id="top">
-      <div id="brand">Vakit</div>
-      <div id="datebox"><div id="date"></div><div id="hijri"></div></div>
+      <div id="brand" class="box">Vakit</div>
+      <div id="datebox" class="box"><div id="date"></div><div id="hijri"></div></div>
     </div>
-    <div id="mid">
-      <div id="clock"><span id="hh">--</span><span id="colon" class="colon">:</span><span id="mm">--</span></div>
-      <div id="weather">
+    <div id="mid"><div id="midt">
+      <div id="clockcell"><div id="clock"><span id="hh">--</span><span id="colon" class="colon">:</span><span id="mm">--</span></div></div>
+      <div id="wxcell"><div id="weather" class="box">
         <div id="w-city"></div>
         <div id="w-icon"></div>
-        <div id="w-temp">--°</div>
+        <div id="w-temp"></div>
         <div id="w-desc"></div>
         <div id="w-minmax"></div>
-      </div>
-    </div>
+      </div></div>
+    </div></div>
     <div id="prayerwrap">
-      <div id="countdown"></div>
-      <div id="prayers"><div id="wait">Namaz vakitleri yükleniyor…</div></div>
+      <div id="cdrow"><span id="countdown" class="box" style="display:none"></span></div>
+      <div id="prayersout"><div id="prayers"></div></div>
     </div>
   </div>
 
 <script>
 (function () {
-  var TZ = "Europe/Brussels";
+  // ---- Hata gösterimi: adres sonuna ?debug eklenirse hatalar ekranın üstünde görünür ----
+  var DEBUG = /debug/.test(location.search || "");
+  function report(msg) {
+    if (!DEBUG) return;
+    var e = document.getElementById("err");
+    if (!e) return;
+    e.style.display = "block";
+    e.appendChild(document.createTextNode(String(msg) + "\n"));
+  }
+  window.onerror = function (msg, src, line) { report(msg + " (satır " + line + ")"); };
+  // Her parça ayrı korunur: biri bozulursa diğerleri çalışmaya devam eder
+  function safe(name, fn) {
+    return function () {
+      try { return fn.apply(this, arguments); } catch (e) { report(name + ": " + (e && e.message ? e.message : e)); }
+    };
+  }
+
   var CITIES = [
     { co: "Belçika", id: "brussel", name: "Brüksel", lat: 50.8503, lon: 4.3517 },
     { co: "Belçika", id: "antwerpen", name: "Anvers (Antwerpen)", short: "Antwerpen", lat: 51.22047, lon: 4.40026 },
@@ -161,31 +189,149 @@
     { co: "Hollanda", id: "tilburg", name: "Tilburg", lat: 51.5555, lon: 5.0913 },
     { co: "Hollanda", id: "almere", name: "Almere", lat: 52.3508, lon: 5.2647 }
   ];
-  var city = CITIES[1];
-  try { var cid = localStorage.getItem("vakit-sehir"); CITIES.forEach(function (c) { if (c.id === cid) city = c; }); } catch (e) {}
-  var LAT = city.lat, LON = city.lon;
   var MONTHS = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
   var DAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
   var HIJRI = ["Muharrem","Safer","Rebiülevvel","Rebiülahir","Cemaziyelevvel","Cemaziyelahir","Recep","Şaban","Ramazan","Şevval","Zilkade","Zilhicce"];
   var PRAYERS = [["Fajr","İmsak"],["Sunrise","Güneş"],["Dhuhr","Öğle"],["Asr","İkindi"],["Maghrib","Akşam"],["Isha","Yatsı"]];
   var BG = ["k01","n01","k02","n02","k03","n03","k04","n04","k05","n05","k06","n06","k07","n07","k08","n08","k09","n09","k10","n10"];
   var BG_SEC = 30;
-  var state = { weather: null, prayer: null, colon: true, hijri: "", prayerDate: "" };
 
   function $(id) { return document.getElementById(id); }
+  function each(a, fn) { for (var i = 0; i < a.length; i++) fn(a[i], i); }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function hm(s) { var p = String(s || "0:0").split(":"); return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0); }
+  function setText(id, s) { var e = $(id); if (e) e.innerHTML = ""; if (e) e.appendChild(document.createTextNode(s)); }
 
-  // Antwerpen saati (ziyaretçinin saat diliminden bağımsız)
+  var city = CITIES[1];
+  try { var cid = localStorage.getItem("vakit-sehir"); each(CITIES, function (c) { if (c.id === cid) city = c; }); } catch (e) {}
+
+  // ---- Ekran ölçüsü: 1rem = min(1vw, 1.7778vh) ----
+  function fitRem() {
+    var w = window.innerWidth || document.documentElement.clientWidth || 1280;
+    var h = window.innerHeight || document.documentElement.clientHeight || 720;
+    var u = Math.min(w / 100, h * 1.7778 / 100);
+    document.documentElement.style.fontSize = (Math.round(u * 100) / 100) + "px";
+  }
+  fitRem();
+  window.onresize = safe("boyut", fitRem);
+
+  // ---- Saat: Brüksel saati (CET/CEST), cihazın saat diliminden bağımsız, Intl gerekmez ----
+  var clockSkew = 0; // cihaz saati yanlışsa sunucu saatine göre düzeltme (ms)
+  function lastSunday(y, mo) { // mo: 0-11, o ayın son pazarı (UTC gece yarısı, ms)
+    var last = new Date(Date.UTC(y, mo + 1, 0));
+    return Date.UTC(y, mo, last.getUTCDate() - last.getUTCDay());
+  }
+  function tzOffset(ms) { // saat
+    var y = new Date(ms).getUTCFullYear();
+    var start = lastSunday(y, 2) + 3600000, end = lastSunday(y, 9) + 3600000; // 01:00 UTC
+    return (ms >= start && ms < end) ? 2 : 1;
+  }
   function now() {
-    var f = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hour12: false, weekday: "short" });
-    var o = {};
-    f.formatToParts(new Date()).forEach(function (p) { o[p.type] = p.value; });
-    var wd = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[o.weekday];
-    return { y: +o.year, m: +o.month, d: +o.day, h: (+o.hour) % 24, mi: +o.minute, wd: wd };
+    var ms = new Date().getTime() + clockSkew;
+    var d = new Date(ms + tzOffset(ms) * 3600000);
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds(), wd: d.getUTCDay() };
   }
   function ymd(n) { return n.y + "-" + pad2(n.m) + "-" + pad2(n.d); }
+  function addDays(n, k) { var t = new Date(Date.UTC(n.y, n.m - 1, n.d + k)); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; }
 
+  // ---- Namaz vakitleri: PrayTimes algoritması, aladhan "Diyanet" (method 13) ile aynı ayar ----
+  // İmsak 18°, yatsı 17°, ikindi Şafii, yüksek enlem: açı tabanlı; düzeltme: güneş -7, öğle +5, ikindi +4, akşam +7 dk
+  var PT = (function () {
+    var D2R = Math.PI / 180;
+    function sin(d) { return Math.sin(d * D2R); }
+    function cos(d) { return Math.cos(d * D2R); }
+    function tan(d) { return Math.tan(d * D2R); }
+    function asin(x) { return Math.asin(x) / D2R; }
+    function acos(x) { return Math.acos(x) / D2R; }
+    function atan2(y, x) { return Math.atan2(y, x) / D2R; }
+    function acot(x) { return Math.atan(1 / x) / D2R; }
+    function fix(a, b) { a = a - b * Math.floor(a / b); return a < 0 ? a + b : a; }
+    function julian(y, m, d) {
+      if (m <= 2) { y -= 1; m += 12; }
+      var A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4);
+      return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
+    }
+    function sunPos(jd) {
+      var D = jd - 2451545.0;
+      var g = fix(357.529 + 0.98560028 * D, 360);
+      var q = fix(280.459 + 0.98564736 * D, 360);
+      var L = fix(q + 1.915 * sin(g) + 0.020 * sin(2 * g), 360);
+      var e = 23.439 - 0.00000036 * D;
+      var RA = atan2(cos(e) * sin(L), cos(L)) / 15;
+      return { eq: q / 15 - fix(RA, 24), decl: asin(sin(e) * sin(L)) };
+    }
+    function diff(a, b) { return fix(b - a, 24); }
+    function times(y, m, d, lat, lng, tz) {
+      var jDate = julian(y, m, d) - lng / (15 * 24);
+      function midDay(t) { return fix(12 - sunPos(jDate + t).eq, 24); }
+      function angleTime(angle, t, ccw) {
+        var decl = sunPos(jDate + t).decl, noon = midDay(t);
+        var c = (-sin(angle) - sin(decl) * sin(lat)) / (cos(decl) * cos(lat));
+        if (c > 1) c = 1; if (c < -1) c = -1;
+        var x = acos(c) / 15;
+        return noon + (ccw ? -x : x);
+      }
+      function asrTime(f, t) {
+        var decl = sunPos(julian(y, m, d) + 1 + t).decl;
+        return angleTime(-acot(f + tan(Math.abs(lat - decl))), t);
+      }
+      var r = {
+        Fajr: angleTime(18, 5 / 24, true),
+        Sunrise: angleTime(0.833, 6 / 24, true),
+        Dhuhr: midDay(12 / 24),
+        Asr: asrTime(1, 13 / 24),
+        Maghrib: angleTime(0.833, 18 / 24),
+        Isha: angleTime(17, 18 / 24)
+      };
+      var k;
+      for (k in r) r[k] += tz - lng / 15;
+      var night = diff(r.Maghrib, r.Sunrise);
+      var pf = 18 / 60 * night, pi = 17 / 60 * night;
+      if (isNaN(r.Fajr) || diff(r.Fajr, r.Sunrise) > pf) r.Fajr = r.Sunrise - pf;
+      if (isNaN(r.Isha) || diff(r.Maghrib, r.Isha) > pi) r.Isha = r.Maghrib + pi;
+      r.Sunrise -= 7 / 60; r.Dhuhr += 5 / 60; r.Asr += 4 / 60; r.Maghrib += 7 / 60;
+      var out = {};
+      for (k in r) {
+        var t = fix(r[k] + 0.5 / 60, 24), h = Math.floor(t), mi = Math.floor((t - h) * 60);
+        out[k] = pad2(h) + ":" + pad2(mi);
+      }
+      return out;
+    }
+    return { times: times };
+  })();
+  function prayerTimes(day) {
+    return PT.times(day.y, day.m, day.d, city.lat, city.lon, tzOffset(Date.UTC(day.y, day.m - 1, day.d, 11)));
+  }
+
+  // ---- Hicri tarih: Diyanet takviminin ay başları (1447 Muharrem'den itibaren), dışında hesapla ----
+  var H0 = 1447;
+  var HSTART = "20250626,20250726,20250824,20250923,20251022,20251121,20251221,20260120,20260218,20260320,20260418,20260518,20260616,20260715,20260814,20260912,20261011,20261110,20261210,20270109,20270208,20270309,20270408,20270507,20270606,20270705,20270803,20270902,20271001,20271030,20271129,20271229,,,,,20280525,20280624,20280723,20280822,20280920,20281020,20281118,20281218,20290116,20290215,20290316,20290415,20290515,20290614,20290713,20290812,20290910,20291010,20291108,20291208,20300106,20300205,20300306,20300405,20300504,20300603,20300702,20300801,20300830,20300929,20301028,20301127,20301226,20310125,20310223,20310325,20310423,20310523,20310621,20310721,20310819,20310918,20311017,20311116,20311215,20320114,20320212,20320313".split(",");
+  function dayNum(y, m, d) { return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+  function hijriTabular(y, m, d) {
+    var jd = dayNum(y, m, d) + 2440588;
+    var l = jd - 1948440 + 10632, n = Math.floor((l - 1) / 10631);
+    l = l - 10631 * n + 354;
+    var j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
+    l = l - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
+    var hmo = Math.floor((24 * l) / 709);
+    return { d: l - Math.floor((709 * hmo) / 24), m: hmo, y: 30 * n + j - 30 };
+  }
+  function hijri(day) {
+    var t = dayNum(day.y, day.m, day.d), i, s, found = -1;
+    for (i = 0; i < HSTART.length; i++) {
+      s = HSTART[i];
+      if (!s) continue;
+      if (dayNum(+s.substring(0, 4), +s.substring(4, 6), +s.substring(6, 8)) <= t) found = i; else break;
+    }
+    // Ay başı ve bir sonraki ay başı tabloda varsa tabloyu kullan
+    if (found >= 0 && found + 1 < HSTART.length && HSTART[found + 1] && (found === i - 1)) {
+      s = HSTART[found];
+      return { d: t - dayNum(+s.substring(0, 4), +s.substring(4, 6), +s.substring(6, 8)) + 1, m: found % 12 + 1, y: H0 + Math.floor(found / 12) };
+    }
+    return hijriTabular(day.y, day.m, day.d);
+  }
+
+  // ---- Hava durumu (tek dış kaynak; gelmezse kutu boş kalır, sayfa bozulmaz) ----
   function wxDesc(c) {
     c = Number(c);
     if (c === 0) return "Açık";
@@ -201,107 +347,131 @@
     if (c >= 95) return "Fırtına";
     return "Açık";
   }
-
   function wxSvg(code, isDay) {
     var c = Number(code), sun = "#ffd860", cloud = "#e4ecf8", rain = "#7cc4ff";
     var cloudPath = '<path d="M14 34a8 8 0 0 1 1.6-15.8A10 10 0 0 1 35 17a8.5 8.5 0 0 1 1 17z" fill="' + cloud + '"/>';
+    var head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%">';
     if (c <= 1) {
-      if (!isDay) return '<svg viewBox="0 0 48 48"><path d="M31.5 29.5A12 12 0 0 1 18.5 16.5a12.2 12.2 0 0 1 .9-4.6A12.5 12.5 0 1 0 36.1 28.6c-1.4.6-3 .9-4.6.9z" fill="' + sun + '"/></svg>';
-      return '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="9.5" fill="' + sun + '"/><g stroke="' + sun + '" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="6" x2="24" y2="10"/><line x1="24" y1="38" x2="24" y2="42"/><line x1="6" y1="24" x2="10" y2="24"/><line x1="38" y1="24" x2="42" y2="24"/><line x1="11.3" y1="11.3" x2="14.1" y2="14.1"/><line x1="33.9" y1="33.9" x2="36.7" y2="36.7"/><line x1="36.7" y1="11.3" x2="33.9" y2="14.1"/><line x1="14.1" y1="33.9" x2="11.3" y2="36.7"/></g></svg>';
+      if (!isDay) return head + '<path d="M31.5 29.5A12 12 0 0 1 18.5 16.5a12.2 12.2 0 0 1 .9-4.6A12.5 12.5 0 1 0 36.1 28.6c-1.4.6-3 .9-4.6.9z" fill="' + sun + '"/></svg>';
+      return head + '<circle cx="24" cy="24" r="9.5" fill="' + sun + '"/><g stroke="' + sun + '" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="6" x2="24" y2="10"/><line x1="24" y1="38" x2="24" y2="42"/><line x1="6" y1="24" x2="10" y2="24"/><line x1="38" y1="24" x2="42" y2="24"/><line x1="11.3" y1="11.3" x2="14.1" y2="14.1"/><line x1="33.9" y1="33.9" x2="36.7" y2="36.7"/><line x1="36.7" y1="11.3" x2="33.9" y2="14.1"/><line x1="14.1" y1="33.9" x2="11.3" y2="36.7"/></g></svg>';
     }
-    if (c === 2) return '<svg viewBox="0 0 48 48"><circle cx="18" cy="16" r="7" fill="' + sun + '"/>' + cloudPath + '</svg>';
-    if (c === 3 || c === 45 || c === 48) return '<svg viewBox="0 0 48 48">' + cloudPath + '</svg>';
-    if (c >= 71 && c <= 77 || c >= 85 && c <= 86) return '<svg viewBox="0 0 48 48">' + cloudPath + '<g fill="#fff"><circle cx="18" cy="40" r="1.9"/><circle cx="26" cy="43" r="1.9"/><circle cx="34" cy="40" r="1.9"/></g></svg>';
-    if (c >= 95) return '<svg viewBox="0 0 48 48">' + cloudPath + '<path d="M25 33l-5 8h4l-2 6 7-9h-4z" fill="' + sun + '"/></svg>';
-    return '<svg viewBox="0 0 48 48">' + cloudPath + '<g stroke="' + rain + '" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="38" x2="16" y2="44"/><line x1="26" y1="38" x2="24" y2="44"/><line x1="34" y1="38" x2="32" y2="44"/></g></svg>';
+    if (c === 2) return head + '<circle cx="18" cy="16" r="7" fill="' + sun + '"/>' + cloudPath + '</svg>';
+    if (c === 3 || c === 45 || c === 48) return head + cloudPath + '</svg>';
+    if (c >= 71 && c <= 77 || c >= 85 && c <= 86) return head + cloudPath + '<g fill="#fff"><circle cx="18" cy="40" r="1.9"/><circle cx="26" cy="43" r="1.9"/><circle cx="34" cy="40" r="1.9"/></g></svg>';
+    if (c >= 95) return head + cloudPath + '<path d="M25 33l-5 8h4l-2 6 7-9h-4z" fill="' + sun + '"/></svg>';
+    return head + cloudPath + '<g stroke="' + rain + '" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="38" x2="16" y2="44"/><line x1="26" y1="38" x2="24" y2="44"/><line x1="34" y1="38" x2="32" y2="44"/></g></svg>';
   }
 
+  var state = { weather: null, prayer: null, colon: true, prayerDate: "" };
 
   function renderClock() {
     var n = now();
-    $("hh").textContent = pad2(n.h);
-    $("mm").textContent = pad2(n.mi);
+    setText("hh", pad2(n.h));
+    setText("mm", pad2(n.mi));
     state.colon = !state.colon;
     $("colon").className = state.colon ? "colon" : "colon dim";
-    $("date").textContent = n.d + " " + MONTHS[n.m - 1] + " " + DAYS[n.wd];
-    if (state.prayerDate && state.prayerDate !== ymd(n)) loadPrayer();
+    setText("date", n.d + " " + MONTHS[n.m - 1] + " " + DAYS[n.wd]);
+    if (state.prayerDate !== ymd(n)) loadPrayer();
   }
 
   function renderWeather() {
     var w = state.weather;
-    if (!w) return;
+    if (!w) { $("w-icon").innerHTML = ""; setText("w-temp", ""); setText("w-desc", ""); setText("w-minmax", ""); return; }
     $("w-icon").innerHTML = wxSvg(w.code, w.isDay);
-    $("w-temp").textContent = Math.round(w.temp) + "°C";
-    $("w-desc").textContent = wxDesc(w.code);
-    $("w-minmax").textContent = "En düşük " + Math.round(w.tmin) + "°  ·  En yüksek " + Math.round(w.tmax) + "°";
+    setText("w-temp", Math.round(w.temp) + "°C");
+    setText("w-desc", wxDesc(w.code));
+    setText("w-minmax", "En düşük " + Math.round(w.tmin) + "°  ·  En yüksek " + Math.round(w.tmax) + "°");
   }
 
   function renderPrayer() {
     var p = state.prayer;
     if (!p) return;
-    $("hijri").textContent = state.hijri;
     var n = now(), nowMin = n.h * 60 + n.mi, next = -1, i;
     for (i = 0; i < PRAYERS.length; i++) { if (hm(p.times[PRAYERS[i][0]]) > nowMin) { next = i; break; } }
     var remain = null;
     if (next >= 0) remain = hm(p.times[PRAYERS[next][0]]) - nowMin;
-    else if (p.tomorrowFajr) { next = 0; remain = 24 * 60 - nowMin + hm(p.tomorrowFajr); }
+    else { next = 0; remain = 24 * 60 - nowMin + hm(p.tomorrowFajr); }
     var html = "";
     for (i = 0; i < PRAYERS.length; i++) {
-      var cls = "p";
-      if (i === next) cls += " next";
+      var cls = "p box";
+      if (i === next) cls = "p next";
       else if (hm(p.times[PRAYERS[i][0]]) <= nowMin && next !== 0) cls += " past";
       html += '<div class="' + cls + '"><div class="n">' + PRAYERS[i][1] + '</div><div class="t">' + p.times[PRAYERS[i][0]] + "</div></div>";
     }
     $("prayers").innerHTML = html;
-    $("countdown").textContent = (remain !== null && next >= 0)
-      ? PRAYERS[next][1] + " vaktine " + Math.floor(remain / 60) + " sa " + pad2(remain % 60) + " dk" : "";
+    var cd = $("countdown");
+    if (remain !== null) {
+      setText("countdown", PRAYERS[next][1] + " vaktine " + Math.floor(remain / 60) + " sa " + pad2(remain % 60) + " dk");
+      cd.style.display = "";
+    } else cd.style.display = "none";
   }
 
-  function getJSON(url, cb) {
-    var x = new XMLHttpRequest();
-    x.open("GET", url, true);
-    x.timeout = 10000;
-    x.onload = function () { if (x.status === 200) { try { cb(JSON.parse(x.responseText)); } catch (e) {} } };
-    x.send();
-  }
-  function trim5(s) { return String(s).substring(0, 5); }
-  function aladhan(n, cb) {
-    getJSON("https://api.aladhan.com/v1/timings/" + pad2(n.d) + "-" + pad2(n.m) + "-" + n.y + "?latitude=" + LAT + "&longitude=" + LON + "&method=13&timezonestring=" + TZ, cb);
-  }
   function loadPrayer() {
-    var n = now();
-    aladhan(n, function (d) {
-      var t = d.data.timings, times = {}, i;
-      for (i = 0; i < PRAYERS.length; i++) times[PRAYERS[i][0]] = trim5(t[PRAYERS[i][0]]);
-      var h = d.data.date.hijri;
-      state.hijri = h.day + " " + HIJRI[h.month.number - 1] + " " + h.year;
-      state.prayer = { times: times, tomorrowFajr: null };
-      state.prayerDate = ymd(n);
-      renderPrayer();
-      var t2 = new Date(Date.UTC(n.y, n.m - 1, n.d + 1));
-      aladhan({ d: t2.getUTCDate(), m: t2.getUTCMonth() + 1, y: t2.getUTCFullYear() }, function (d2) {
-        state.prayer.tomorrowFajr = trim5(d2.data.timings.Fajr);
-        renderPrayer();
-      });
-    });
+    var n = now(), h = hijri(n);
+    state.prayer = { times: prayerTimes(n), tomorrowFajr: prayerTimes(addDays(n, 1)).Fajr };
+    state.prayerDate = ymd(n);
+    setText("hijri", h.d + " " + HIJRI[h.m - 1] + " " + h.y);
+    renderPrayer();
   }
+
+  function getJSON(url, cb, fail) {
+    var x;
+    try { x = new XMLHttpRequest(); x.open("GET", url, true); } catch (e) { if (fail) fail(); return; }
+    var done = false;
+    function bad() { if (!done) { done = true; if (fail) fail(); } }
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || done) return;
+      if (x.status === 200) {
+        done = true;
+        try { cb(JSON.parse(x.responseText)); } catch (e) { report("veri: " + e.message); if (fail) fail(); }
+      } else bad();
+    };
+    try { x.timeout = 15000; x.ontimeout = bad; } catch (e) {}
+    try { x.send(); } catch (e) { bad(); }
+  }
+
+  var wxRetry = null;
   function loadWeather() {
-    getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=" + encodeURIComponent(TZ) + "&forecast_days=1", function (d) {
+    if (wxRetry) { clearTimeout(wxRetry); wxRetry = null; }
+    var c = city;
+    getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FBrussels&forecast_days=1", safe("hava", function (d) {
+      if (c !== city) return;
       state.weather = { temp: d.current.temperature_2m, code: d.current.weather_code, isDay: d.current.is_day === 1, tmin: d.daily.temperature_2m_min[0], tmax: d.daily.temperature_2m_max[0] };
       renderWeather();
+    }), function () {
+      report("hava durumu alınamadı");
+      wxRetry = setTimeout(safe("hava", loadWeather), 2 * 60 * 1000);
     });
+  }
+
+  // Cihaz saati yanlışsa: sitenin sunucusundan gelen saatle düzelt (2 dk'dan fazla farkta)
+  function syncClock() {
+    var x;
+    try { x = new XMLHttpRequest(); x.open("HEAD", location.pathname + "?t=" + new Date().getTime(), true); } catch (e) { return; }
+    var t0 = new Date().getTime();
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      var h = x.getResponseHeader && x.getResponseHeader("Date");
+      var srv = h ? Date.parse(h) : NaN;
+      if (isNaN(srv)) return;
+      var local = (t0 + new Date().getTime()) / 2;
+      var sk = srv - local;
+      clockSkew = Math.abs(sk) > 120000 ? sk : 0;
+      if (clockSkew) report("cihaz saati " + Math.round(sk / 1000) + " sn farklı, düzeltildi");
+    };
+    try { x.send(); } catch (e) {}
   }
 
   // Ekranda yanma izi olmasın diye dakikada bir küçük kayma
   function shift() {
     var dx = (Math.floor(Math.random() * 5) - 2) * 3, dy = (Math.floor(Math.random() * 5) - 2) * 3;
     var s = $("stage").style;
-    s.webkitTransform = s.transform = "translate(" + dx + "px," + dy + "px)";
+    s.left = dx + "px"; s.top = dy + "px";
   }
 
-  // Arka plan: Kâbe ve Mescid-i Nebevi, 30 sn'de bir çapraz geçiş
+  // Arka plan: 30 sn'de bir çapraz geçiş
   var bgPos = Math.floor(Math.random() * BG.length), bgFront = "bgA";
-  function url(i) { return "img/" + BG[i % BG.length] + ".jpg"; }
+  function bgUrl(i) { return "img/" + BG[i % BG.length] + ".jpg"; }
   function showBg(u) {
     var back = bgFront === "bgA" ? "bgB" : "bgA", img = new Image();
     img.onload = function () {
@@ -312,57 +482,61 @@
     };
     img.src = u;
   }
-  function nextBg() { showBg(url(bgPos)); bgPos++; }
-
-  nextBg();
-  setInterval(nextBg, BG_SEC * 1000);
-  renderClock();
-  loadPrayer();
-  loadWeather();
-  setInterval(renderClock, 1000);
-  setInterval(renderPrayer, 20000);
-  setInterval(loadWeather, 15 * 60 * 1000);
-  setInterval(shift, 60000);
+  function nextBg() { showBg(bgUrl(bgPos)); bgPos++; }
 
   // ---- Şehir ----
   function applyCity(first) {
-    LAT = city.lat; LON = city.lon;
-    $("w-city").textContent = city.short || city.name;
+    setText("w-city", city.short || city.name);
     if (!first) {
-      state.prayer = null; state.prayerDate = ""; state.weather = null;
-      $("prayers").innerHTML = '<div id="wait">Namaz vakitleri yükleniyor…</div>';
-      $("countdown").textContent = ""; $("w-temp").textContent = "--°"; $("w-desc").textContent = ""; $("w-minmax").textContent = ""; $("w-icon").innerHTML = "";
+      state.weather = null; renderWeather();
       loadPrayer(); loadWeather();
     }
   }
-  applyCity(true);
+
+  // ---- Başlat (her adım ayrı korunur) ----
+  safe("arka plan", nextBg)();
+  setInterval(safe("arka plan", nextBg), BG_SEC * 1000);
+  safe("şehir", applyCity)(true);
+  safe("saat", renderClock)();
+  safe("vakit", loadPrayer)();
+  safe("hava", loadWeather)();
+  safe("saat eşitleme", syncClock)();
+  setInterval(safe("saat", renderClock), 1000);
+  setInterval(safe("vakit", renderPrayer), 20000);
+  setInterval(safe("hava", loadWeather), 15 * 60 * 1000);
+  setInterval(safe("saat eşitleme", syncClock), 6 * 60 * 60 * 1000);
+  setInterval(safe("kayma", shift), 60000);
 
   // ---- Ezan ----
   var EZ = [["Fajr","İmsak (Sabah)","ezan"],["Dhuhr","Öğle","ezan"],["Asr","İkindi","ezan"],["Maghrib","Akşam","ezan"],["Isha","Yatsı","ezan"]];
   var cfg = { on: true, vol: 0.8, off: 30, v: {}, f: {} };
   var unlocked = false;
-  EZ.forEach(function (e) { cfg.v[e[0]] = true; cfg.f[e[0]] = e[2]; });
-  try { var sv = JSON.parse(localStorage.getItem("vakit-ayar") || "null"); if (sv) { cfg.on = sv.on !== false; cfg.vol = sv.vol || cfg.vol; cfg.off = sv.off === undefined ? 30 : sv.off; EZ.forEach(function (e) { if (sv.v && sv.v[e[0]] === false) cfg.v[e[0]] = false; }); } } catch (e) {}
+  each(EZ, function (e) { cfg.v[e[0]] = true; cfg.f[e[0]] = e[2]; });
+  try { var sv = JSON.parse(localStorage.getItem("vakit-ayar") || "null"); if (sv) { cfg.on = sv.on !== false; cfg.vol = sv.vol || cfg.vol; cfg.off = sv.off === undefined ? 30 : sv.off; each(EZ, function (e) { if (sv.v && sv.v[e[0]] === false) cfg.v[e[0]] = false; }); } } catch (e) {}
   function save() { try { localStorage.setItem("vakit-ayar", JSON.stringify(cfg)); } catch (e) {} }
   function hint() { $("ezanhint").style.display = (!unlocked && cfg.on) ? "block" : "none"; }
   var SILENT = "data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
   function play(file) {
     var a = $("ezan");
-    a.muted = false; a.volume = cfg.vol;
-    a.src = "ezan/" + file + ".mp3?v=3";
-    a.currentTime = 0;
-    var p = a.play();
-    if (p && p["catch"]) p["catch"](function (e) { if (e && e.name === "NotAllowedError") { unlocked = false; hint(); } });
+    try {
+      a.muted = false; a.volume = cfg.vol;
+      a.src = "ezan/" + file + ".mp3?v=3";
+      try { a.currentTime = 0; } catch (e) {}
+      var p = a.play();
+      if (p && p["catch"]) p["catch"](function (e) { if (e && e.name === "NotAllowedError") { unlocked = false; hint(); } });
+    } catch (e) { report("ses: " + e.message); }
   }
-  function stop() { var a = $("ezan"); a.pause(); }
-  // Tarayıcı ses iznini ilk dokunuşta verir: sessiz bir dosyayı çalıp bırakırız (ses elemanını susturmadan).
+  function stop() { try { $("ezan").pause(); } catch (e) {} }
+  // Tarayıcı ses iznini ilk dokunuşta verir: sessiz bir dosyayı çalıp bırakırız
   function unlock() {
     if (unlocked) return;
     var a = $("ezan");
-    a.muted = false; a.src = SILENT;
-    var p = a.play();
-    var done = function () { unlocked = true; hint(); if (a.src === SILENT) a.pause(); };
-    if (p && p.then) p.then(done, function () {}); else done();
+    try {
+      a.muted = false; a.src = SILENT;
+      var p = a.play();
+      var done = function () { unlocked = true; hint(); if (a.src === SILENT) a.pause(); };
+      if (p && p.then) p.then(done, function () {}); else done();
+    } catch (e) { unlocked = true; hint(); }
   }
   document.addEventListener("click", unlock, false);
   document.addEventListener("keydown", unlock, false);
@@ -373,26 +547,25 @@
     hint();
     var p = state.prayer, n = now();
     if (!cfg.on || !p || state.prayerDate !== ymd(n)) return;
-    var nowSec = n.h * 3600 + n.mi * 60 + new Date().getSeconds();
-    EZ.forEach(function (e) {
+    var nowSec = n.h * 3600 + n.mi * 60 + n.s;
+    each(EZ, function (e) {
       if (!cfg.v[e[0]]) return;
       var trig = (e[0] === "Fajr" ? hm(p.times.Sunrise) - cfg.off : hm(p.times[e[0]])) * 60;
       var id = state.prayerDate + "|" + e[0];
       if (nowSec >= trig && nowSec < trig + 60 && !played(id)) { mark(id); play(cfg.f[e[0]]); }
     });
   }
-  setInterval(checkEzan, 5000);
+  setInterval(safe("ezan", checkEzan), 5000);
 
   // ---- Ayar paneli ----
   function buildPanel() {
     var h = "";
-    EZ.forEach(function (e) {
-      h += '<div class="row"><input type="checkbox" data-k="' + e[0] + '"' + (cfg.v[e[0]] ? " checked" : "") + ' aria-label="' + e[1] + '"><span class="pn">' + e[1] + '</span><button type="button" data-t="' + e[0] + '">▶</button></div>';
+    each(EZ, function (e) {
+      h += '<div class="row"><input type="checkbox" data-k="' + e[0] + '"' + (cfg.v[e[0]] ? " checked" : "") + ' aria-label="' + e[1] + '"><span class="pn">' + e[1] + '</span><span class="rt"><button type="button" data-t="' + e[0] + '">&#9654;</button></span></div>';
     });
     $("s-list").innerHTML = h;
-    var co = "";
-    var grp = "";
-    CITIES.forEach(function (c) {
+    var co = "", grp = "";
+    each(CITIES, function (c) {
       if (c.co !== grp) { if (grp) co += "</optgroup>"; co += '<optgroup label="' + c.co + '">'; grp = c.co; }
       co += '<option value="' + c.id + '"' + (c.id === city.id ? " selected" : "") + ">" + c.name + "</option>";
     });
@@ -400,28 +573,32 @@
     $("s-city").innerHTML = co;
     $("s-on").checked = cfg.on; $("s-vol").value = cfg.vol; $("s-off").value = cfg.off;
   }
-  $("gear").addEventListener("click", function () { buildPanel(); $("panel").className = "open"; });
-  $("close").addEventListener("click", function () { stop(); $("panel").className = ""; });
-  $("panel").addEventListener("click", function (ev) { if (ev.target === $("panel")) { stop(); $("panel").className = ""; } });
-  $("s-city").addEventListener("change", function () {
+  function openPanel() { buildPanel(); $("panel").className = "open"; }
+  function closePanel() { stop(); $("panel").className = ""; }
+  $("gear").addEventListener("click", safe("panel", openPanel), false);
+  $("w-city").addEventListener("click", safe("panel", openPanel), false);
+  $("close").addEventListener("click", safe("panel", closePanel), false);
+  $("panel").addEventListener("click", safe("panel", function (ev) { if (ev.target === $("panel")) closePanel(); }), false);
+  $("s-city").addEventListener("change", safe("şehir", function () {
     var v = this.value;
-    CITIES.forEach(function (c) { if (c.id === v) city = c; });
+    each(CITIES, function (c) { if (c.id === v) city = c; });
     try { localStorage.setItem("vakit-sehir", city.id); } catch (e) {}
     applyCity(false);
-  });
-  $("w-city").addEventListener("click", function () { buildPanel(); $("panel").className = "open"; });
-  $("s-on").addEventListener("change", function () { cfg.on = this.checked; save(); hint(); });
-  $("s-vol").addEventListener("input", function () { cfg.vol = +this.value; $("ezan").volume = cfg.vol; save(); });
-  $("s-off").addEventListener("change", function () { var v = parseInt(this.value, 10); cfg.off = isNaN(v) ? 30 : Math.max(0, Math.min(120, v)); this.value = cfg.off; save(); });
+  }), false);
+  $("s-on").addEventListener("change", function () { cfg.on = this.checked; save(); hint(); }, false);
+  function setVol() { cfg.vol = +this.value; $("ezan").volume = cfg.vol; save(); }
+  $("s-vol").addEventListener("input", setVol, false);
+  $("s-vol").addEventListener("change", setVol, false);
+  $("s-off").addEventListener("change", function () { var v = parseInt(this.value, 10); cfg.off = isNaN(v) ? 30 : Math.max(0, Math.min(120, v)); this.value = cfg.off; save(); }, false);
   $("s-list").addEventListener("change", function (ev) {
     var t = ev.target;
     if (t.getAttribute("data-k")) cfg.v[t.getAttribute("data-k")] = t.checked;
     save();
-  });
+  }, false);
   $("s-list").addEventListener("click", function (ev) {
     var k = ev.target.getAttribute && ev.target.getAttribute("data-t");
-    if (k) { play(cfg.f[k]); }
-  });
+    if (k) play(cfg.f[k]);
+  }, false);
   hint();
 })();
 </script>
