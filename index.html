@@ -508,9 +508,12 @@
   try { var cid = localStorage.getItem("vakit-sehir"); each(CITIES, function (c) { if (c.id === cid) city = c; }); } catch (e) {}
 
   // ---- Ekran ölçüsü: TV/yatay 1rem = min(1vw, 1.7778vh); dik telefonda 40x74 rem'lik yerleşim ----
+  var fitted = "";
   function fitRem() {
     var w = window.innerWidth || document.documentElement.clientWidth || 1280;
     var h = window.innerHeight || document.documentElement.clientHeight || 720;
+    if (w + "x" + h === fitted) return;
+    fitted = w + "x" + h;
     var tall = h > w;
     var u = tall ? Math.min(w / 40, h / 74) : Math.min(w / 100, h * 1.7778 / 100);
     document.documentElement.className = tall ? "dik" : (h < 500 ? "kisa" : "");
@@ -518,6 +521,8 @@
   }
   fitRem();
   window.onresize = safe("boyut", fitRem);
+  // iPhone döndürülürken resize anında eski genişliği verebiliyor ve sonra haber vermiyor: ölçü saniyede bir denetlenir
+  setInterval(safe("boyut", fitRem), 1000);
 
   // ---- Saat: seçili şehrin saati (CET/CEST; tz: ±1 EET/WET; fix: yaz saati olmayan sabit UTC farkı), cihazın saat diliminden bağımsız, Intl gerekmez ----
   var clockSkew = 0; // cihaz saati yanlışsa sunucu saatine göre düzeltme (ms)
