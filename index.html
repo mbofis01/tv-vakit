@@ -189,7 +189,24 @@
     { co: "Hollanda", id: "eindhoven", name: "Eindhoven", lat: 51.4416, lon: 5.4697 },
     { co: "Hollanda", id: "groningen", name: "Groningen", lat: 53.2194, lon: 6.5665 },
     { co: "Hollanda", id: "tilburg", name: "Tilburg", lat: 51.5555, lon: 5.0913 },
-    { co: "Hollanda", id: "almere", name: "Almere", lat: 52.3508, lon: 5.2647 }
+    { co: "Hollanda", id: "almere", name: "Almere", lat: 52.3508, lon: 5.2647 },
+    { co: "Norveç", id: "oslo", name: "Oslo", lat: 59.9139, lon: 10.7522 },
+    { co: "Norveç", id: "bergen", name: "Bergen", lat: 60.3913, lon: 5.3221 },
+    { co: "Norveç", id: "trondheim", name: "Trondheim", lat: 63.4305, lon: 10.3951 },
+    { co: "Norveç", id: "stavanger", name: "Stavanger", lat: 58.969, lon: 5.7331 },
+    { co: "Norveç", id: "drammen", name: "Drammen", lat: 59.7439, lon: 10.2045 },
+    { co: "Norveç", id: "fredrikstad", name: "Fredrikstad", lat: 59.2181, lon: 10.9298 },
+    { co: "Norveç", id: "kristiansand", name: "Kristiansand", lat: 58.1599, lon: 8.0182 },
+    { co: "İsveç", id: "stockholm", name: "Stockholm", lat: 59.3293, lon: 18.0686 },
+    { co: "İsveç", id: "goteborg", name: "Göteborg", lat: 57.7089, lon: 11.9746 },
+    { co: "İsveç", id: "malmo", name: "Malmö", lat: 55.605, lon: 13.0038 },
+    { co: "İsveç", id: "uppsala", name: "Uppsala", lat: 59.8586, lon: 17.6389 },
+    { co: "İsveç", id: "vasteras", name: "Västerås", lat: 59.6099, lon: 16.5448 },
+    { co: "İsveç", id: "orebro", name: "Örebro", lat: 59.2753, lon: 15.2134 },
+    { co: "İsveç", id: "linkoping", name: "Linköping", lat: 58.4108, lon: 15.6214 },
+    { co: "İsveç", id: "helsingborg", name: "Helsingborg", lat: 56.0465, lon: 12.6945 },
+    { co: "İsveç", id: "jonkoping", name: "Jönköping", lat: 57.7826, lon: 14.1618 },
+    { co: "İsveç", id: "norrkoping", name: "Norrköping", lat: 58.5877, lon: 16.1924 }
   ];
   var MONTHS = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
   var DAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
@@ -389,15 +406,22 @@
     var p = state.prayer;
     if (!p) return;
     var n = now(), nowMin = n.h * 60 + n.mi, next = -1, i;
-    for (i = 0; i < PRAYERS.length; i++) { if (hm(p.times[PRAYERS[i][0]]) > nowMin) { next = i; break; } }
+    // Kuzeyde yazın yatsı gece yarısını geçer (ör. Oslo 00:12): akşamdan sonraki vakit sayılır
+    var at = [];
+    for (i = 0; i < PRAYERS.length; i++) at[i] = hm(p.times[PRAYERS[i][0]]);
+    if (at[5] < at[4]) {
+      if (nowMin < at[5]) next = 5; // gece yarısı geçti, yatsı henüz girmedi
+      else at[5] += 24 * 60;
+    }
+    if (next < 0) for (i = 0; i < PRAYERS.length; i++) { if (at[i] > nowMin) { next = i; break; } }
     var remain = null;
-    if (next >= 0) remain = hm(p.times[PRAYERS[next][0]]) - nowMin;
+    if (next >= 0) remain = at[next] - nowMin;
     else { next = 0; remain = 24 * 60 - nowMin + hm(p.tomorrowFajr); }
     var html = "";
     for (i = 0; i < PRAYERS.length; i++) {
       var cls = "p box";
       if (i === next) cls = "p next";
-      else if (hm(p.times[PRAYERS[i][0]]) <= nowMin && next !== 0) cls += " past";
+      else if (at[i] <= nowMin && next !== 0) cls += " past";
       html += '<div class="' + cls + '"><div class="n">' + PRAYERS[i][1] + '</div><div class="t">' + p.times[PRAYERS[i][0]] + "</div></div>";
     }
     $("prayers").innerHTML = html;
