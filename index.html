@@ -124,6 +124,9 @@
   .dik #prayersout { margin: 0 -0.5rem; }
   .dik #prayers { display: block; overflow: hidden; }
   .dik .p { display: block; float: left; width: 31.33%; margin: 0 1% 1rem; padding: 0.8rem 0.3rem; }
+  /* sarı kutu kalın çerçevesi yüzünden yüksek kalırsa alt sıra ona takılır: çerçeveler eşit, her sıra yeni satır */
+  .dik .p, .dik .p.next { border-width: 2px; }
+  .dik .p:nth-child(3n+1) { clear: left; }
   .dik .p .n { font-size: 2.3rem; }
   .dik .p .t { font-size: 3.9rem; }
   .dik #gear { bottom: 1rem; }
