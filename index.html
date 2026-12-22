@@ -103,6 +103,46 @@
   #s-status { color: #ffe99a; font-weight: 600; }
   #card .note { font-size: 12.5px; color: #aebbd0; margin-top: 10px; line-height: 1.4; }
   #card #close { display: block; margin: 14px 0 0 auto; padding: 6px 18px; }
+  /* Telefon dik tutulunca (html.dik): tek sütun, vakitler 3'erli iki sıra */
+  .dik #top { left: 2rem; right: 2rem; top: 2rem; }
+  .dik #brand { font-size: 2.6rem; }
+  .dik #date { font-size: 2.3rem; }
+  .dik #hijri { font-size: 1.9rem; }
+  .dik #mid { left: 2rem; right: 2rem; top: 10.5rem; bottom: 33rem; }
+  .dik #midt, .dik #clockcell, .dik #wxcell { display: block; width: auto; height: auto; text-align: center; }
+  .dik #clock { font-size: 14rem; }
+  .dik #weather { min-width: 26rem; padding: 0.5rem 2rem 0.7rem; }
+  .dik #w-city { font-size: 2.4rem; }
+  .dik #w-icon { display: inline-block; vertical-align: middle; width: 5rem; height: 5rem; margin: 0 1rem 0 0; }
+  .dik #w-temp { display: inline-block; vertical-align: middle; font-size: 4.4rem; }
+  .dik #w-desc { font-size: 2.1rem; margin-top: 0; }
+  .dik #w-minmax { font-size: 1.8rem; }
+  .dik #prayerwrap { left: 2rem; right: 2rem; bottom: 5.5rem; }
+  .dik #cdrow { height: 4.6rem; }
+  .dik #countdown { font-size: 2.3rem; }
+  .dik #prayersout { margin: 0 -0.5rem; }
+  .dik #prayers { display: block; overflow: hidden; }
+  .dik .p { display: block; float: left; width: 31.33%; margin: 0 1% 1rem; padding: 0.8rem 0.3rem; }
+  .dik .p .n { font-size: 2.3rem; }
+  .dik .p .t { font-size: 3.9rem; }
+  .dik #gear { bottom: 1rem; }
+  .dik #ezanhint { top: auto; bottom: 1.2rem; right: 3.5rem; }
+
+  /* Telefon yatay (html.kisa): küçük yazılar büyütülür */
+  .kisa #date { font-size: 3.2rem; }
+  .kisa #hijri { font-size: 2.3rem; }
+  .kisa #mid { top: 11rem; bottom: 18.5rem; }
+  .kisa #w-city { font-size: 2.4rem; }
+  .kisa #w-icon { width: 5rem; height: 5rem; margin-top: 0; }
+  .kisa #w-temp { font-size: 5rem; }
+  .kisa #w-desc { font-size: 2.2rem; }
+  .kisa #w-minmax { font-size: 1.9rem; }
+  .kisa #prayerwrap { bottom: 1.6rem; }
+  .kisa #cdrow { height: 4.4rem; }
+  .kisa #countdown { font-size: 2.4rem; }
+  .kisa .p { padding: 0.8rem 0.4rem; }
+  .kisa .p .n { font-size: 2.5rem; }
+  .kisa .p .t { font-size: 4.8rem; margin-top: 0; }
 </style>
 </head>
 <body>
@@ -247,11 +287,13 @@
   var city = CITIES[1];
   try { var cid = localStorage.getItem("vakit-sehir"); each(CITIES, function (c) { if (c.id === cid) city = c; }); } catch (e) {}
 
-  // ---- Ekran ölçüsü: 1rem = min(1vw, 1.7778vh) ----
+  // ---- Ekran ölçüsü: TV/yatay 1rem = min(1vw, 1.7778vh); dik telefonda 40x74 rem'lik yerleşim ----
   function fitRem() {
     var w = window.innerWidth || document.documentElement.clientWidth || 1280;
     var h = window.innerHeight || document.documentElement.clientHeight || 720;
-    var u = Math.min(w / 100, h * 1.7778 / 100);
+    var tall = h > w;
+    var u = tall ? Math.min(w / 40, h / 74) : Math.min(w / 100, h * 1.7778 / 100);
+    document.documentElement.className = tall ? "dik" : (h < 500 ? "kisa" : "");
     document.documentElement.style.fontSize = (Math.round(u * 100) / 100) + "px";
   }
   fitRem();
