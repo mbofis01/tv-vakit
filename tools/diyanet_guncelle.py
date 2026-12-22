@@ -11,6 +11,10 @@ sys.stdout.reconfigure(encoding="utf-8")
 CITIES = {
     "brussel": 11915, "antwerpen": 11914, "gent": 11916, "charleroi": 11895,
     "liege": 11917, "brugge": 11891, "namur": 11889, "leuven": 11706,
+    # Almanya
+    "berlin": 11002, "hamburg": 11012, "muenchen": 11022, "koeln": 11019, "frankfurt": 11010, "stuttgart": 11027, "duesseldorf": 11008, "dortmund": 11006, "essen": 11009, "leipzig": 11100,
+    # Hollanda
+    "amsterdam": 13976, "rotterdam": 13980, "denhaag": 13977, "utrecht": 13975, "eindhoven": 13978, "groningen": 13979, "tilburg": 13890, "almere": 13906,
 }
 MONTHS = {m: i + 1 for i, m in enumerate(
     "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split())}
