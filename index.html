@@ -158,6 +158,7 @@
     <div class="row"><label for="s-vol" class="pn">Ses</label><span class="rt"><input id="s-vol" type="range" min="0.1" max="1" step="0.05"></span></div>
     <div class="row"><label for="s-off" class="pn">Sabah ezanı, güneşten önce (dk)</label><span class="rt"><input id="s-off" type="number" min="0" max="120"></span></div>
     <div id="s-list"></div>
+    <div id="s-src" class="note"></div>
     <div id="s-status" class="note"></div>
     <p class="note">Ayarlar yalnızca bu tarayıcıda saklanır. Tarayıcılar ses çalmak için sayfaya bir kez dokunmanızı ister; ezan, sayfa açıkken vaktinde okunur.</p>
     <button id="close" type="button">Tamam</button>
@@ -205,14 +206,14 @@
   }
 
   var CITIES = [
-    { co: "Belçika", id: "brussel", name: "Brüksel", lat: 50.8503, lon: 4.3517 },
-    { co: "Belçika", id: "antwerpen", name: "Anvers (Antwerpen)", short: "Antwerpen", lat: 51.22047, lon: 4.40026 },
-    { co: "Belçika", id: "gent", name: "Gent", lat: 51.0543, lon: 3.7174 },
-    { co: "Belçika", id: "charleroi", name: "Charleroi", lat: 50.4108, lon: 4.4446 },
-    { co: "Belçika", id: "liege", name: "Liège", lat: 50.6326, lon: 5.5797 },
-    { co: "Belçika", id: "brugge", name: "Brugge", lat: 51.2093, lon: 3.2247 },
-    { co: "Belçika", id: "namur", name: "Namur", lat: 50.4674, lon: 4.8720 },
-    { co: "Belçika", id: "leuven", name: "Leuven", lat: 50.8798, lon: 4.7005 },
+    { co: "Belçika", id: "brussel", name: "Brüksel", lat: 50.8503, lon: 4.3517, official: 1 },
+    { co: "Belçika", id: "antwerpen", name: "Anvers (Antwerpen)", short: "Antwerpen", lat: 51.22047, lon: 4.40026, official: 1 },
+    { co: "Belçika", id: "gent", name: "Gent", lat: 51.0543, lon: 3.7174, official: 1 },
+    { co: "Belçika", id: "charleroi", name: "Charleroi", lat: 50.4108, lon: 4.4446, official: 1 },
+    { co: "Belçika", id: "liege", name: "Liège", lat: 50.6326, lon: 5.5797, official: 1 },
+    { co: "Belçika", id: "brugge", name: "Brugge", lat: 51.2093, lon: 3.2247, official: 1 },
+    { co: "Belçika", id: "namur", name: "Namur", lat: 50.4674, lon: 4.8720, official: 1 },
+    { co: "Belçika", id: "leuven", name: "Leuven", lat: 50.8798, lon: 4.7005, official: 1 },
     { co: "Almanya", id: "berlin", name: "Berlin", lat: 52.52, lon: 13.405 },
     { co: "Almanya", id: "hamburg", name: "Hamburg", lat: 53.5511, lon: 9.9937 },
     { co: "Almanya", id: "muenchen", name: "München", lat: 48.1351, lon: 11.582 },
@@ -601,7 +602,40 @@
     }
     return { times: times };
   })();
+  // ---- Diyanet'in resmî tablosu (official: 1 olan şehirler): diyanet/<şehir>.json, tools/diyanet_guncelle.py üretir ----
+  // Tabloda olmayan gün ya da şehir için aşağıdaki hesap kullanılır. Son inen tablo internet kesilirse diye saklanır.
+  var tables = {}, tableAsked = {};
+  function useTable(id, data) {
+    tables[id] = data;
+    if (city.id === id) loadPrayer();
+  }
+  function loadTable() {
+    var id = city.id;
+    if (!city.official) return;
+    if (!tables[id]) {
+      try { var old = localStorage.getItem("vakit-diyanet-" + id); if (old) useTable(id, JSON.parse(old)); } catch (e) {}
+    }
+    var today = ymd(now());
+    if (tableAsked[id] === today) return; // günde bir kez tazele
+    tableAsked[id] = today;
+    getJSON("diyanet/" + id + ".json?g=" + today, safe("tablo", function (d) {
+      useTable(id, d);
+      try { localStorage.setItem("vakit-diyanet-" + id, JSON.stringify(d)); } catch (e) {}
+    }), function () {
+      report("Diyanet tablosu alınamadı");
+      setTimeout(safe("tablo", function () { tableAsked[id] = ""; if (city.id === id) loadTable(); }), 2 * 60 * 1000);
+    });
+  }
+  function officialTimes(day) {
+    var t = tables[city.id], row = t && t["" + day.y + pad2(day.m) + pad2(day.d)];
+    if (!row) return null;
+    var a = row.split(" "), out = {};
+    each(PRAYERS, function (p, i) { out[p[0]] = a[i]; });
+    return out;
+  }
   function prayerTimes(day) {
+    var o = officialTimes(day);
+    if (o) return o;
     return PT.times(day.y, day.m, day.d, city.lat, city.lon, tzOffset(Date.UTC(day.y, day.m - 1, day.d, 11)));
   }
 
@@ -673,7 +707,7 @@
     state.colon = !state.colon;
     $("colon").className = state.colon ? "colon" : "colon dim";
     setText("date", n.d + " " + MONTHS[n.m - 1] + " " + DAYS[n.wd]);
-    if (state.prayerDate !== ymd(n)) loadPrayer();
+    if (state.prayerDate !== ymd(n)) { loadPrayer(); loadTable(); }
   }
 
   function renderWeather() {
@@ -720,6 +754,7 @@
     var n = now(), h = hijri(n);
     state.prayer = { times: prayerTimes(n), tomorrowFajr: prayerTimes(addDays(n, 1)).Fajr };
     state.prayerDate = ymd(n);
+    setText("s-src", officialTimes(n) ? "Vakitler: Diyanet resmî takvimi" : "Vakitler: hesaplama (Diyanet takviminden farklı olabilir)");
     setText("hijri", h.d + " " + HIJRI[h.m - 1] + " " + h.y);
     renderPrayer();
   }
@@ -799,7 +834,7 @@
     setText("w-city", city.short || city.name);
     if (!first) {
       state.weather = null; renderWeather();
-      loadPrayer(); loadWeather();
+      loadPrayer(); loadWeather(); loadTable();
     }
   }
 
@@ -809,6 +844,7 @@
   safe("şehir", applyCity)(true);
   safe("saat", renderClock)();
   safe("vakit", loadPrayer)();
+  safe("tablo", loadTable)();
   safe("hava", loadWeather)();
   safe("saat eşitleme", syncClock)();
   setInterval(safe("saat", renderClock), 1000);
