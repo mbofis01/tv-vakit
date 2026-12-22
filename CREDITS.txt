@@ -23,3 +23,5 @@ n10.jpg: The Enlightened City.jpg — CC BY 2.0 — https://commons.wikimedia.or
 
 Ezan kaydı (CC0 / kamu malı; mono ve 48 kbps MP3'e küçültüldü, ses seviyesi eşitlendi):
 ezan/ezan.mp3: "Adhan/Call to Prayer" — sonically_sound — https://freesound.org/people/sonically_sound/sounds/639494/
+
+Logo (img/logo.gif): kullanıcının verdiği dönen hilal GIF dosyasından küçültülüp arka planı şeffaflaştırıldı.
