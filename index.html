@@ -206,7 +206,29 @@
     { co: "İsveç", id: "linkoping", name: "Linköping", lat: 58.4108, lon: 15.6214 },
     { co: "İsveç", id: "helsingborg", name: "Helsingborg", lat: 56.0465, lon: 12.6945 },
     { co: "İsveç", id: "jonkoping", name: "Jönköping", lat: 57.7826, lon: 14.1618 },
-    { co: "İsveç", id: "norrkoping", name: "Norrköping", lat: 58.5877, lon: 16.1924 }
+    { co: "İsveç", id: "norrkoping", name: "Norrköping", lat: 58.5877, lon: 16.1924 },
+    { co: "Yunanistan", id: "atina", name: "Atina", lat: 37.9838, lon: 23.7275, tz: 1 },
+    { co: "Yunanistan", id: "selanik", name: "Selanik", lat: 40.6401, lon: 22.9444, tz: 1 },
+    { co: "Yunanistan", id: "gumulcine", name: "Gümülcine", lat: 41.1224, lon: 25.4066, tz: 1 },
+    { co: "Yunanistan", id: "iskece", name: "İskeçe", lat: 41.1349, lon: 24.888, tz: 1 },
+    { co: "Yunanistan", id: "dedeagac", name: "Dedeağaç", lat: 40.8457, lon: 25.8739, tz: 1 },
+    { co: "Yunanistan", id: "patras", name: "Patras", lat: 38.2466, lon: 21.7346, tz: 1 },
+    { co: "Yunanistan", id: "larissa", name: "Larissa", lat: 39.639, lon: 22.4191, tz: 1 },
+    { co: "Yunanistan", id: "volos", name: "Volos", lat: 39.3622, lon: 22.942, tz: 1 },
+    { co: "Yunanistan", id: "yanya", name: "Yanya", lat: 39.665, lon: 20.8537, tz: 1 },
+    { co: "Yunanistan", id: "kavala", name: "Kavala", lat: 40.9397, lon: 24.4019, tz: 1 },
+    { co: "Yunanistan", id: "iraklio", name: "Kandiye (Iraklio)", short: "Kandiye", lat: 35.3387, lon: 25.1442, tz: 1 },
+    { co: "Yunanistan", id: "rodos", name: "Rodos", lat: 36.4341, lon: 28.2176, tz: 1 },
+    { co: "Yunanistan", id: "istankoy", name: "İstanköy (Kos)", short: "İstanköy", lat: 36.8938, lon: 27.2877, tz: 1 },
+    { co: "Arnavutluk", id: "tiran", name: "Tiran", lat: 41.3275, lon: 19.8187 },
+    { co: "Arnavutluk", id: "durres", name: "Draç (Durrës)", short: "Draç", lat: 41.3246, lon: 19.4565 },
+    { co: "Arnavutluk", id: "vlore", name: "Avlonya (Vlorë)", short: "Avlonya", lat: 40.4661, lon: 19.4914 },
+    { co: "Arnavutluk", id: "iskodra", name: "İşkodra (Shkodër)", short: "İşkodra", lat: 42.0693, lon: 19.5033 },
+    { co: "Arnavutluk", id: "elbasan", name: "Elbasan", lat: 41.1125, lon: 20.0822 },
+    { co: "Arnavutluk", id: "fier", name: "Fier", lat: 40.7239, lon: 19.5561 },
+    { co: "Arnavutluk", id: "korce", name: "Görice (Korçë)", short: "Görice", lat: 40.6186, lon: 20.7808 },
+    { co: "Arnavutluk", id: "berat", name: "Berat", lat: 40.7058, lon: 19.9522 },
+    { co: "Arnavutluk", id: "gjirokaster", name: "Ergiri (Gjirokastër)", short: "Ergiri", lat: 40.0758, lon: 20.1389 }
   ];
   var MONTHS = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
   var DAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
@@ -234,7 +256,7 @@
   fitRem();
   window.onresize = safe("boyut", fitRem);
 
-  // ---- Saat: Brüksel saati (CET/CEST), cihazın saat diliminden bağımsız, Intl gerekmez ----
+  // ---- Saat: seçili şehrin saati (CET/CEST; tz: 1 olan şehirlerde EET/EEST), cihazın saat diliminden bağımsız, Intl gerekmez ----
   var clockSkew = 0; // cihaz saati yanlışsa sunucu saatine göre düzeltme (ms)
   function lastSunday(y, mo) { // mo: 0-11, o ayın son pazarı (UTC gece yarısı, ms)
     var last = new Date(Date.UTC(y, mo + 1, 0));
@@ -243,7 +265,7 @@
   function tzOffset(ms) { // saat
     var y = new Date(ms).getUTCFullYear();
     var start = lastSunday(y, 2) + 3600000, end = lastSunday(y, 9) + 3600000; // 01:00 UTC
-    return (ms >= start && ms < end) ? 2 : 1;
+    return ((ms >= start && ms < end) ? 2 : 1) + (city.tz || 0); // AB yaz saati her dilimde aynı anda değişir
   }
   function now() {
     var ms = new Date().getTime() + clockSkew;
@@ -460,7 +482,7 @@
   function loadWeather() {
     if (wxRetry) { clearTimeout(wxRetry); wxRetry = null; }
     var c = city;
-    getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FBrussels&forecast_days=1", safe("hava", function (d) {
+    getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + c.lat + "&longitude=" + c.lon + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1", safe("hava", function (d) {
       if (c !== city) return;
       state.weather = { temp: d.current.temperature_2m, code: d.current.weather_code, isDay: d.current.is_day === 1, tmin: d.daily.temperature_2m_min[0], tmax: d.daily.temperature_2m_max[0] };
       renderWeather();
