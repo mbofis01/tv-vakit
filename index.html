@@ -103,6 +103,23 @@
   #card button { background: #2a3b5e; color: #fff; border: 1px solid #555; border-radius: 8px; padding: 4px 10px; font-size: 14px; cursor: pointer; }
   #s-status { color: #ffe99a; font-weight: 600; }
   #card .note { font-size: 12.5px; color: #aebbd0; margin-top: 10px; line-height: 1.4; }
+  #card button.tvsec { display: none; min-width: 190px; text-align: left; font-family: inherit; }
+  #card.tv select { display: none; }
+  #card.tv button.tvsec { display: inline-block; }
+  #card button:focus, #pick button:focus { background: #ffe99a; color: #1a1400; outline: none; }
+  /* TV: açılır liste kumandayla kaymadığı için sayfalı büyük düğmeler */
+  #pick { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 20; display: none; background: #0a101e; overflow: auto; text-align: center; }
+  #pick.open { display: block; }
+  #pick h2 { font-size: 3rem; margin: 2.5rem 0 1.5rem; }
+  #pick button { font-family: inherit; font-size: 2.4rem; color: #fff; background: #1b2740; border: 2px solid #46536f; border-radius: 1.2rem; cursor: pointer; }
+  #pick button.on { border-color: #ffe99a; }
+  #p-letters { margin: 0 3rem 1rem; }
+  #p-letters button { min-width: 4rem; padding: 0.5rem 0.7rem; margin: 0.25rem; }
+  #p-grid { width: 90%; margin: 0 auto; table-layout: fixed; border-collapse: separate; border-spacing: 1.2rem 1rem; }
+  #p-grid button { width: 100%; padding: 1.3rem 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #p-nav { margin-top: 1rem; }
+  #p-nav button { padding: 0.9rem 2.4rem; margin: 0 1rem; }
+  #p-page { display: inline-block; min-width: 9rem; font-size: 2.2rem; color: #aebbd0; }
   #card #close { display: block; margin: 14px 0 0 auto; padding: 6px 18px; }
   /* Telefon dik tutulunca (html.dik): tek sütun, vakitler 3'erli iki sıra */
   .dik #top { left: 2rem; right: 2rem; top: 2rem; }
@@ -157,8 +174,8 @@
   <audio id="ezan" preload="none"></audio>
   <div id="panel"><div id="card">
     <h2>Ayarlar</h2>
-    <div class="row first"><label for="s-co" class="pn">Ülke</label><span class="rt"><select id="s-co"></select></span></div>
-    <div class="row"><label for="s-city" class="pn">Şehir</label><span class="rt"><select id="s-city"></select></span></div>
+    <div class="row first"><label for="s-co" class="pn">Ülke</label><span class="rt"><select id="s-co"></select><button type="button" id="b-co" class="tvsec"></button></span></div>
+    <div class="row"><label for="s-city" class="pn">Şehir</label><span class="rt"><select id="s-city"></select><button type="button" id="b-city" class="tvsec"></button></span></div>
     <div class="row"><label for="s-on" class="pn">Ezan okunsun</label><span class="rt"><input id="s-on" type="checkbox"></span></div>
     <div class="row"><label for="s-vol" class="pn">Ses</label><span class="rt"><input id="s-vol" type="range" min="0.1" max="1" step="0.05"></span></div>
     <div class="row"><label for="s-off" class="pn">Sabah ezanı, güneşten önce (dk)</label><span class="rt"><input id="s-off" type="number" min="0" max="120"></span></div>
@@ -168,6 +185,12 @@
     <p class="note">Ayarlar yalnızca bu tarayıcıda saklanır. Tarayıcılar ses çalmak için sayfaya bir kez dokunmanızı ister; ezan, sayfa açıkken vaktinde okunur.</p>
     <button id="close" type="button">Tamam</button>
   </div></div>
+  <div id="pick">
+    <h2 id="p-title"></h2>
+    <div id="p-letters"></div>
+    <table id="p-grid"></table>
+    <div id="p-nav"><button type="button" id="p-prev">&#8249; Önceki</button><span id="p-page"></span><button type="button" id="p-next">Sonraki &#8250;</button><button type="button" id="p-back">Geri</button></div>
+  </div>
   <div id="bgA" class="bgl"></div>
   <div id="bgB" class="bgl"></div>
   <div id="stage">
@@ -1073,17 +1096,23 @@
     return out;
   }
   function option(value, text, on) { return '<option value="' + value + '"' + (on ? " selected" : "") + ">" + text + "</option>"; }
-  function fillCountries() {
-    var list = [], seen = {}, h = "";
+  function countries() {
+    var list = [], seen = {};
     each(CITIES, function (c) { if (!seen[c.co]) { seen[c.co] = 1; list.push(c.co); } });
     list.sort(function (a, b) { var x = sortKey(a), y = sortKey(b); return x < y ? -1 : x > y ? 1 : 0; });
-    each(list, function (co) { h += option(co, co, co === city.co); });
+    return list;
+  }
+  function fillCountries() {
+    var h = "";
+    each(countries(), function (co) { h += option(co, co, co === city.co); });
     $("s-co").innerHTML = h;
   }
   function fillCities(co) {
     var h = "";
     each(CITIES, function (c) { if (c.co === co) h += option(c.id, c.name, c.id === city.id); });
     $("s-city").innerHTML = h;
+    $("b-co").innerHTML = co + " &#9662;";
+    $("b-city").innerHTML = city.name + " &#9662;";
   }
   function openPanel() { buildPanel(); $("panel").className = "open"; }
   function closePanel() { stop(); $("panel").className = ""; }
@@ -1095,7 +1124,107 @@
     each(CITIES, function (c) { if (c.id === id) city = c; });
     try { localStorage.setItem("vakit-sehir", city.id); } catch (e) {}
     applyCity(false);
+    $("b-city").innerHTML = city.name + " &#9662;";
   }
+
+  // ---- TV: kumandayla ülke / şehir seçimi (ok tuşları + Tamam) ----
+  var isTV = /web0s|webos|tizen|smart-?tv|hbbtv|netcast|bravia|viera|aquos|android ?tv|googletv|\bAFT/i.test(navigator.userAgent) || /[?&]tv=1/.test(location.search);
+  if (isTV) $("card").className = "tv";
+  var PER = 12, pk = null; // { items: [{v, t}], sel, letter, page, done, from }
+  function pickList() {
+    var out = [];
+    each(pk.items, function (it) { if (!pk.letter || it.t.charAt(0) === pk.letter) out.push(it); });
+    return out;
+  }
+  function drawPick(focusId) {
+    var list = pickList(), pages = Math.max(1, Math.ceil(list.length / PER)), h = "", i;
+    pk.page = Math.max(0, Math.min(pages - 1, pk.page));
+    for (i = 0; i < PER; i++) {
+      var it = list[pk.page * PER + i];
+      if (i % 3 === 0) h += "<tr>";
+      h += "<td>" + (it ? '<button type="button" data-v="' + it.v + '"' + (it.v === pk.sel ? ' class="on"' : "") + ">" + it.t + "</button>" : "") + "</td>";
+      if (i % 3 === 2) h += "</tr>";
+    }
+    $("p-grid").innerHTML = "<tbody>" + h + "</tbody>";
+    var lh = "";
+    if (pk.items.length > PER) {
+      var seen = {};
+      lh = '<button type="button" data-l=""' + (pk.letter ? "" : ' class="on"') + ">Tümü</button>";
+      each(pk.items, function (it) {
+        var l = it.t.charAt(0);
+        if (!seen[l]) { seen[l] = 1; lh += '<button type="button" data-l="' + l + '"' + (pk.letter === l ? ' class="on"' : "") + ">" + l + "</button>"; }
+      });
+    }
+    $("p-letters").innerHTML = lh;
+    $("p-page").innerHTML = (pk.page + 1) + " / " + pages;
+    $("p-prev").style.visibility = $("p-next").style.visibility = pages > 1 ? "visible" : "hidden";
+    var f = focusId && pages > 1 ? $(focusId) : null;
+    if (!f) f = $("p-grid").querySelector("button.on") || $("p-grid").querySelector("button");
+    if (f) f.focus();
+  }
+  function openPick(title, items, sel, from, done) {
+    pk = { items: items, sel: sel, letter: "", page: 0, done: done, from: from };
+    for (var i = 0; i < items.length; i++) if (items[i].v === sel) pk.page = Math.floor(i / PER);
+    $("p-title").innerHTML = title;
+    $("pick").className = "open";
+    drawPick();
+  }
+  function closePick() {
+    if (!pk) return;
+    var from = pk.from;
+    pk = null; $("pick").className = "";
+    $(from).focus();
+  }
+  function pickCityTV() {
+    var items = [];
+    each(CITIES, function (c) { if (c.co === city.co) items.push({ v: c.id, t: c.name }); });
+    items.sort(function (a, b) { var x = sortKey(a.t), y = sortKey(b.t); return x < y ? -1 : x > y ? 1 : 0; });
+    openPick(city.co + " · şehir seçin", items, city.id, "b-city", function (id) { pickCity(id); closePick(); });
+  }
+  function pickCountryTV() {
+    var items = [];
+    each(countries(), function (co) { items.push({ v: co, t: co }); });
+    openPick("Ülke seçin", items, city.co, "b-co", function (co) {
+      if (co !== city.co) { fillCities(co); pickCity($("s-city").value); $("s-co").value = co; }
+      pickCityTV(); // ülkeden sonra doğrudan şehir listesi
+    });
+  }
+  $("b-co").addEventListener("click", safe("ülke", pickCountryTV), false);
+  $("b-city").addEventListener("click", safe("şehir", pickCityTV), false);
+  $("pick").addEventListener("click", safe("seçim", function (ev) {
+    var t = ev.target;
+    if (!pk || !t.getAttribute) return;
+    var v = t.getAttribute("data-v"), l = t.getAttribute("data-l");
+    if (v !== null) pk.done(v);
+    else if (l !== null) { pk.letter = l; pk.page = 0; drawPick(); }
+    else if (t.id === "p-prev" || t.id === "p-next") {
+      var pages = Math.ceil(pickList().length / PER);
+      pk.page = (pk.page + (t.id === "p-next" ? 1 : pages - 1)) % pages; // son sayfadan başa döner
+      drawPick(t.id);
+    }
+    else if (t.id === "p-back") closePick();
+  }), false);
+  // Ok tuşları: o yöndeki en yakın düğmeye geç. Geri tuşu (LG 461, Samsung 10009, Esc) listeyi kapatır
+  document.addEventListener("keydown", safe("kumanda", function (ev) {
+    if (!pk) return;
+    var k = ev.keyCode;
+    if (k === 461 || k === 10009 || k === 27 || k === 8) { ev.preventDefault(); closePick(); return; }
+    if (k < 37 || k > 40) return;
+    ev.preventDefault();
+    var all = $("pick").getElementsByTagName("button"), cur = document.activeElement, best = null, score = 1e9, i;
+    if (!cur || !$("pick").contains(cur)) { if (all[0]) all[0].focus(); return; }
+    var a = cur.getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2;
+    for (i = 0; i < all.length; i++) {
+      if (all[i] === cur || all[i].style.visibility === "hidden") continue;
+      var b = all[i].getBoundingClientRect(), dx = (b.left + b.right) / 2 - ax, dy = (b.top + b.bottom) / 2 - ay;
+      var main = k === 37 ? -dx : k === 39 ? dx : k === 38 ? -dy : dy;
+      if (main < 5) continue;
+      if ((k === 37 || k === 39) && Math.abs(dy) > a.height / 2) continue; // sağ-sol aynı satırda kalır
+      var sc = main + (k === 38 || k === 40 ? Math.abs(dx) * 0.3 + (main > 0 ? main * 3 : 0) : 0);
+      if (sc < score) { score = sc; best = all[i]; }
+    }
+    if (best) best.focus();
+  }), false);
   $("s-city").addEventListener("change", safe("şehir", function () { pickCity(this.value); }), false);
   // Ülke değişince o ülkenin ilk şehri seçilir; istenen şehir ikinci listeden alınır
   $("s-co").addEventListener("change", safe("ülke", function () {
