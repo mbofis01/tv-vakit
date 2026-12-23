@@ -734,6 +734,10 @@
   var state = { weather: null, prayer: null, colon: true, prayerDate: "" };
 
   function renderClock() {
+    // TV saatini sonradan değiştirirse (sıçrama) eski düzeltme yanlış kalır: hemen yeniden eşitle
+    var t = new Date().getTime();
+    if (lastTick && Math.abs(t - lastTick) > 30000) { syncOkAt = 0; safe("saat eşitleme", syncClock)(); }
+    lastTick = t;
     var n = now();
     setText("hh", pad2(n.h));
     setText("mm", pad2(n.mi));
@@ -822,7 +826,9 @@
     });
   }
 
-  // Cihaz saati yanlışsa: sitenin sunucusundan gelen saatle düzelt (2 dk'dan fazla farkta)
+  // Cihaz saati yanlışsa: sitenin sunucusundan gelen saatle düzelt (30 sn'den fazla farkta)
+  // Alınamazsa dakikada bir yeniden denenir (TV açılırken ağ geç gelebiliyor); alındıktan sonra 10 dk'da bir
+  var syncOkAt = 0, lastTick = 0;
   function syncClock() {
     var x;
     try { x = new XMLHttpRequest(); x.open("HEAD", location.pathname + "?t=" + new Date().getTime(), true); } catch (e) { return; }
@@ -834,7 +840,8 @@
       if (isNaN(srv)) return;
       var local = (t0 + new Date().getTime()) / 2;
       var sk = srv - local;
-      clockSkew = Math.abs(sk) > 120000 ? sk : 0;
+      syncOkAt = new Date().getTime();
+      clockSkew = Math.abs(sk) > 30000 ? sk : 0;
       if (clockSkew) report("cihaz saati " + Math.round(sk / 1000) + " sn farklı, düzeltildi");
     };
     try { x.send(); } catch (e) {}
@@ -883,7 +890,9 @@
   setInterval(safe("saat", renderClock), 1000);
   setInterval(safe("vakit", renderPrayer), 20000);
   setInterval(safe("hava", loadWeather), 15 * 60 * 1000);
-  setInterval(safe("saat eşitleme", syncClock), 6 * 60 * 60 * 1000);
+  setInterval(safe("saat eşitleme", function () {
+    if (!syncOkAt || Math.abs(new Date().getTime() - syncOkAt) > 10 * 60 * 1000) syncClock();
+  }), 60000);
   setInterval(safe("kayma", shift), 60000);
 
   // ---- Ezan ----
